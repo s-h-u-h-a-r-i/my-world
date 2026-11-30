@@ -1,15 +1,26 @@
 use bevy::prelude::*;
 
+const GROUND: Color = palette::GREEN;
+
+const GROUND_WIDTH_METRES: f32 = 20.0;
+const GROUND_DEPTH_METRES: f32 = 20.0;
+
+const GROUND_ROUGHNESS: f32 = 1.0;
+
 pub(super) fn spawn_ground(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
-    let mesh = meshes.add(Plane3d::default().mesh().size(20.0, 20.0));
+    let mesh = meshes.add(
+        Plane3d::default()
+            .mesh()
+            .size(GROUND_WIDTH_METRES, GROUND_DEPTH_METRES),
+    );
 
     let material = materials.add(StandardMaterial {
-        base_color: Color::srgb(0.18, 0.36, 0.20),
-        perceptual_roughness: 1.0,
+        base_color: GROUND,
+        perceptual_roughness: GROUND_ROUGHNESS,
         ..default()
     });
 
@@ -17,6 +28,6 @@ pub(super) fn spawn_ground(
         Name::new("Ground"),
         Mesh3d(mesh),
         MeshMaterial3d(material),
-        Transform::default(),
+        Transform::IDENTITY,
     ));
 }
