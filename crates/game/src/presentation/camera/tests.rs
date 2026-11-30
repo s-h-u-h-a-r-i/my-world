@@ -229,6 +229,89 @@ fn extreme_scrolling_clamps_zoom_at_both_limits() {
 }
 
 #[test]
+fn reversing_scroll_moves_toward_the_new_request_without_snapping() {
+    for initial_scroll in [-1.0, 1.0] {
+        let (mut app, camera, window) = camera_app(Duration::from_secs_f64(1.0 / 60.0));
+        // Start midway so neither direction is affected by an endpoint.
+        *app.world_mut().get_mut::<OrbitCamera>(camera).unwrap() = orbit(0.5, 0.5);
+
+        scroll(&mut app, window, MouseScrollUnit::Line, initial_scroll);
+        step(&mut app);
+
+        let before_reversal = state(&app, camera).zoom;
+        let previous_target = state(&app, camera).target_zoom;
+        assert!((previous_target - before_reversal) * initial_scroll < 0.0);
+
+        scroll(&mut app, window, MouseScrollUnit::Line, -initial_scroll);
+        step(&mut app);
+
+        let new_zoom_change = initial_scroll * ZOOM_PER_SCROLL_LINE;
+        let after_reversal = state(&app, camera);
+        assert_close(
+            after_reversal.target_zoom,
+            before_reversal + new_zoom_change,
+        );
+        assert!(
+            (after_reversal.zoom - before_reversal) * new_zoom_change > 0.0,
+            "displayed zoom should reverse on the next update"
+        );
+        assert!(
+            (after_reversal.zoom - before_reversal).abs() < new_zoom_change.abs(),
+            "reversing should preserve smoothing rather than snap to the target"
+        );
+    }
+}
+
+#[test]
+fn scrolling_past_a_limit_does_not_delay_a_later_inward_request() {
+    for (limit, outward_scroll) in [(ZOOM_MIN, 1.0), (ZOOM_MAX, -1.0)] {
+        let (mut app, camera, window) = camera_app(Duration::from_secs_f64(1.0 / 60.0));
+        *app.world_mut().get_mut::<OrbitCamera>(camera).unwrap() = orbit(limit, limit);
+
+        // Excess input at a limit must not build up a backlog to unwind.
+        for _ in 0..5 {
+            scroll(
+                &mut app,
+                window,
+                MouseScrollUnit::Line,
+                outward_scroll * 100.0,
+            );
+            step(&mut app);
+            assert_eq!(state(&app, camera).target_zoom, limit);
+            assert_eq!(state(&app, camera).zoom, limit);
+        }
+
+        scroll(&mut app, window, MouseScrollUnit::Line, -outward_scroll);
+        step(&mut app);
+
+        let inward_change = outward_scroll * ZOOM_PER_SCROLL_LINE;
+        assert_close(state(&app, camera).target_zoom, limit + inward_change);
+        assert!(
+            (state(&app, camera).zoom - limit) * inward_change > 0.0,
+            "one inward request should move away from the limit immediately"
+        );
+    }
+}
+
+#[test]
+fn opposing_events_in_one_frame_leave_the_pending_request_unchanged() {
+    let (mut app, camera, window) = camera_app(Duration::from_secs_f64(1.0 / 60.0));
+    scroll(&mut app, window, MouseScrollUnit::Line, 1.0);
+    step(&mut app);
+
+    let previous_target = state(&app, camera).target_zoom;
+    let previous_zoom = state(&app, camera).zoom;
+
+    scroll(&mut app, window, MouseScrollUnit::Line, 2.0);
+    scroll(&mut app, window, MouseScrollUnit::Line, -2.0);
+    step(&mut app);
+
+    assert_eq!(state(&app, camera).target_zoom, previous_target);
+    assert!(state(&app, camera).zoom < previous_zoom);
+    assert!(state(&app, camera).zoom > previous_target);
+}
+
+#[test]
 fn orbit_requires_right_drag_and_is_independent_of_frame_duration() {
     let mut observed_yaws = Vec::new();
 
@@ -257,40 +340,58 @@ fn orbit_requires_right_drag_and_is_independent_of_frame_duration() {
 }
 
 #[test]
-fn input_is_discarded_while_unfocused_or_cursor_is_outside() {
-    for unfocused in [true, false] {
-        let (mut app, camera, window) = camera_app(Duration::from_secs_f64(1.0 / 60.0));
-        let initial_yaw = state(&app, camera).yaw_radians;
+fn input_is_discarded_while_cursor_is_outside() {
+    let (mut app, camera, window) = camera_app(Duration::from_secs_f64(1.0 / 60.0));
+    let initial_yaw = state(&app, camera).yaw_radians;
 
-        {
-            let mut window_data = app.world_mut().get_mut::<Window>(window).unwrap();
-            if unfocused {
-                window_data.focused = false;
-            } else {
-                window_data.set_cursor_position(None);
-            }
-        }
+    app.world_mut()
+        .get_mut::<Window>(window)
+        .unwrap()
+        .set_cursor_position(None);
+    app.world_mut()
+        .resource_mut::<ButtonInput<MouseButton>>()
+        .press(MouseButton::Right);
+    scroll(&mut app, window, MouseScrollUnit::Line, 2.0);
+    mouse_motion(&mut app, Vec2::new(40.0, 0.0));
+    step(&mut app);
 
-        app.world_mut()
-            .resource_mut::<ButtonInput<MouseButton>>()
-            .press(MouseButton::Right);
-        scroll(&mut app, window, MouseScrollUnit::Line, 2.0);
-        mouse_motion(&mut app, Vec2::new(40.0, 0.0));
-        step(&mut app);
+    assert_eq!(state(&app, camera).target_zoom, INITIAL_ZOOM);
+    assert_eq!(state(&app, camera).yaw_radians, initial_yaw);
 
-        assert_eq!(state(&app, camera).target_zoom, INITIAL_ZOOM);
-        assert_eq!(state(&app, camera).yaw_radians, initial_yaw);
+    app.world_mut()
+        .get_mut::<Window>(window)
+        .unwrap()
+        .set_cursor_position(Some(Vec2::new(100.0, 100.0)));
+    step(&mut app);
 
-        {
-            let mut window_data = app.world_mut().get_mut::<Window>(window).unwrap();
-            window_data.focused = true;
-            window_data.set_cursor_position(Some(Vec2::new(100.0, 100.0)));
-        }
-        step(&mut app);
+    assert_eq!(state(&app, camera).target_zoom, INITIAL_ZOOM);
+    assert_eq!(state(&app, camera).yaw_radians, initial_yaw);
+}
 
-        assert_eq!(state(&app, camera).target_zoom, INITIAL_ZOOM);
-        assert_eq!(state(&app, camera).yaw_radians, initial_yaw);
-    }
+#[test]
+fn unfocused_window_accepts_hover_zoom_but_not_right_drag_rotation() {
+    let (mut app, camera, window) = camera_app(Duration::from_secs_f64(1.0 / 60.0));
+    let initial_yaw = state(&app, camera).yaw_radians;
+    app.world_mut().get_mut::<Window>(window).unwrap().focused = false;
+    app.world_mut()
+        .resource_mut::<ButtonInput<MouseButton>>()
+        .press(MouseButton::Right);
+
+    scroll(&mut app, window, MouseScrollUnit::Line, 1.0);
+    mouse_motion(&mut app, Vec2::new(40.0, 0.0));
+    step(&mut app);
+
+    let target = INITIAL_ZOOM - ZOOM_PER_SCROLL_LINE;
+    assert_close(state(&app, camera).target_zoom, target);
+    assert!(state(&app, camera).zoom < INITIAL_ZOOM);
+    assert_eq!(state(&app, camera).yaw_radians, initial_yaw);
+
+    app.world_mut().get_mut::<Window>(window).unwrap().focused = true;
+    step(&mut app);
+
+    // Neither the consumed wheel event nor the old mouse motion is replayed.
+    assert_close(state(&app, camera).target_zoom, target);
+    assert_eq!(state(&app, camera).yaw_radians, initial_yaw);
 }
 
 #[test]

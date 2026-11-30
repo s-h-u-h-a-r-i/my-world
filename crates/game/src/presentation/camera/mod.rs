@@ -38,6 +38,16 @@ pub(super) struct OrbitCamera {
 }
 
 impl OrbitCamera {
+    fn request_zoom(&mut self, zoom_change: f32) {
+        let pending_change = self.target_zoom - self.zoom;
+
+        if zoom_change * pending_change < 0.0 {
+            self.target_zoom = self.zoom
+        }
+
+        self.target_zoom = (self.target_zoom + zoom_change).clamp(ZOOM_MIN, ZOOM_MAX);
+    }
+
     fn advance_zoom(&mut self, elapsed_seconds: f32) {
         let remaining_fraction = 0.5_f32.powf(elapsed_seconds / ZOOM_HALF_LIFE_SECONDS);
 
@@ -94,11 +104,16 @@ pub(super) fn control_camera(
     windows: Query<&Window, With<PrimaryWindow>>,
     mut cameras: Query<&mut OrbitCamera>,
 ) {
-    let scroll_lines: f32 = mouse_wheel
+    let wheel_events: Vec<(MouseScrollUnit, f32)> = mouse_wheel
         .read()
-        .map(|event| match event.unit {
-            MouseScrollUnit::Line => event.y,
-            MouseScrollUnit::Pixel => event.y / SCROLL_PIXELS_PER_LINE,
+        .map(|event| (event.unit, event.y))
+        .collect();
+
+    let scroll_lines: f32 = wheel_events
+        .iter()
+        .map(|(unit, amount)| match unit {
+            MouseScrollUnit::Line => *amount,
+            MouseScrollUnit::Pixel => *amount / SCROLL_PIXELS_PER_LINE,
         })
         .sum();
 
@@ -106,23 +121,24 @@ pub(super) fn control_camera(
         return;
     };
 
-    if !window.focused || window.cursor_position().is_none() {
+    if window.cursor_position().is_none() {
         return;
     }
 
-    let orbit_pixels = if buttons.pressed(MouseButton::Right) {
+    let orbit_pixels = if window.focused && buttons.pressed(MouseButton::Right) {
         mouse_motion.delta.x
     } else {
         0.0
     };
+
+    let zoom_change = -scroll_lines * ZOOM_PER_SCROLL_LINE;
 
     for mut camera in &mut cameras {
         camera.yaw_radians = (camera.yaw_radians
             - orbit_pixels * ORBIT_DEGREES_PER_PIXEL.to_radians())
         .rem_euclid(TAU);
 
-        camera.target_zoom =
-            (camera.target_zoom - scroll_lines * ZOOM_PER_SCROLL_LINE).clamp(ZOOM_MIN, ZOOM_MAX);
+        camera.request_zoom(zoom_change);
     }
 }
 
