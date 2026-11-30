@@ -1,5 +1,7 @@
 use bevy::prelude::*;
+use simulation::GroundPosition;
 
+use super::components::CharacterVisual;
 use super::settings::{CHARACTER, HEIGHT_METRES, RADIUS_METRES, ROUGHNESS, STARTING_POSITION};
 
 pub(super) fn spawn_character(
@@ -17,17 +19,30 @@ pub(super) fn spawn_character(
         ..default()
     });
 
+    let visual = CharacterVisual {
+        origin_height_metres: HEIGHT_METRES / 2.0,
+    };
+
     let transform = Transform::from_xyz(
         STARTING_POSITION.x,
-        HEIGHT_METRES / 2.0,
+        visual.origin_height_metres,
         STARTING_POSITION.z,
     );
 
     commands.spawn((
         Name::new("Character"),
         STARTING_POSITION,
+        visual,
         Mesh3d(mesh),
         MeshMaterial3d(material),
         transform,
     ));
+}
+
+pub(super) fn update_character_transforms(
+    mut characters: Query<(&GroundPosition, &CharacterVisual, &mut Transform)>,
+) {
+    for (position, visual, mut transform) in &mut characters {
+        transform.translation = Vec3::new(position.x, visual.origin_height_metres, position.z);
+    }
 }
