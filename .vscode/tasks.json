@@ -36,7 +36,8 @@
         },
         "background": {
           "activeOnStart": true,
-          "beginsPattern": ".*"
+          "beginsPattern": ".*",
+          "endsPattern": "^\\s*Finished .* target\\(s\\)"
         }
       }
     },
@@ -61,7 +62,8 @@
         },
         "background": {
           "activeOnStart": true,
-          "beginsPattern": ".*"
+          "beginsPattern": ".*",
+          "endsPattern": "^\\s*Running `target[\\\\/]"
         }
       }
     }
