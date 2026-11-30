@@ -3688,6 +3688,28 @@ name = "my_world"
 version = "0.1.0"
 dependencies = [
  "bevy",
+ "my_world_application",
+ "my_world_simulation",
+]
+
+[[package]]
+name = "my_world_application"
+version = "0.1.0"
+dependencies = [
+ "bevy_app",
+ "bevy_ecs",
+ "bevy_time",
+ "my_world_simulation",
+]
+
+[[package]]
+name = "my_world_simulation"
+version = "0.1.0"
+dependencies = [
+ "bevy_app",
+ "bevy_ecs",
+ "bevy_math",
+ "bevy_time",
 ]
 
 [[package]]

@@ -5,7 +5,11 @@
       "label": "my_world: build",
       "type": "shell",
       "command": "cargo",
-      "args": ["build", "-p", "my_world"],
+      "args": [
+        "build",
+        "-p",
+        "my_world"
+      ],
       "options": {
         "cwd": "${workspaceFolder}"
       },
@@ -21,9 +25,12 @@
       "command": "cargo",
       "args": [
         "watch",
-        "-w", "Cargo.toml",
-        "-w", "src",
-        "-x", "build -p my_world"
+        "-w",
+        "Cargo.toml",
+        "-w",
+        "crates",
+        "-x",
+        "build -p my_world"
       ],
       "options": {
         "cwd": "${workspaceFolder}"
@@ -47,9 +54,12 @@
       "command": "cargo",
       "args": [
         "watch",
-        "-w", "Cargo.toml",
-        "-w", "src",
-        "-x", "run -p my_world"
+        "-w",
+        "Cargo.toml",
+        "-w",
+        "crates",
+        "-x",
+        "run -p my_world"
       ],
       "options": {
         "cwd": "${workspaceFolder}"
