@@ -38,8 +38,8 @@ pub(super) struct OrbitCamera {
 }
 
 impl OrbitCamera {
-    fn advance_zoom(&mut self, elapsed_seonds: f32) {
-        let remaining_fraction = 0.5_f32.powf(elapsed_seonds / ZOOM_HALF_LIFE_SECONDS);
+    fn advance_zoom(&mut self, elapsed_seconds: f32) {
+        let remaining_fraction = 0.5_f32.powf(elapsed_seconds / ZOOM_HALF_LIFE_SECONDS);
 
         self.zoom = self.target_zoom + (self.zoom - self.target_zoom) * remaining_fraction;
 
