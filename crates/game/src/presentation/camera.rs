@@ -3,6 +3,7 @@ use std::f32::consts::TAU;
 use bevy::{
     input::mouse::{AccumulatedMouseMotion, MouseScrollUnit, MouseWheel},
     prelude::*,
+    time::Real,
     window::PrimaryWindow,
 };
 
@@ -13,6 +14,8 @@ const INITIAL_ZOOM: f32 = 0.75;
 
 const ZOOM_MIN: f32 = 0.0;
 const ZOOM_MAX: f32 = 1.0;
+const ZOOM_HALF_LIFE_SECONDS: f32 = 0.08;
+const ZOOM_SETTLE_THRESHOLD: f32 = 0.0001;
 
 const NEAR_DISTANCE_METRES: f32 = 4.0;
 const FAR_DISTANCE_METRES: f32 = 40.0;
@@ -28,9 +31,20 @@ pub(super) struct OrbitCamera {
     focus: Vec3,
     yaw_radians: f32,
     zoom: f32,
+    target_zoom: f32,
 }
 
 impl OrbitCamera {
+    fn advance_zoom(&mut self, elapsed_seonds: f32) {
+        let remaining_fraction = 0.5_f32.powf(elapsed_seonds / ZOOM_HALF_LIFE_SECONDS);
+
+        self.zoom = self.target_zoom + (self.zoom - self.target_zoom) * remaining_fraction;
+
+        if (self.zoom - self.target_zoom).abs() <= ZOOM_SETTLE_THRESHOLD {
+            self.zoom = self.target_zoom;
+        }
+    }
+
     fn transform(&self) -> Transform {
         let distance =
             NEAR_DISTANCE_METRES + (FAR_DISTANCE_METRES - NEAR_DISTANCE_METRES) * self.zoom;
@@ -57,6 +71,7 @@ pub(super) fn spawn_camera(mut commands: Commands) {
         focus: CAMERA_FOCUS_METRES,
         yaw_radians: INITIAL_YAW_DEGREES.to_radians(),
         zoom: INITIAL_ZOOM,
+        target_zoom: INITIAL_ZOOM,
     };
 
     let transform = orbit.transform();
@@ -103,14 +118,17 @@ pub(super) fn control_camera(
             - orbit_pixels * ORBIT_DEGREES_PER_PIXEL.to_radians())
         .rem_euclid(TAU);
 
-        camera.zoom = (camera.zoom - scroll_lines * ZOOM_PER_SCROLL_LINE).clamp(ZOOM_MIN, ZOOM_MAX);
+        camera.target_zoom =
+            (camera.target_zoom - scroll_lines * ZOOM_PER_SCROLL_LINE).clamp(ZOOM_MIN, ZOOM_MAX);
     }
 }
 
 pub(super) fn update_camera_transform(
-    mut cameras: Query<(&OrbitCamera, &mut Transform), Changed<OrbitCamera>>,
+    time: Res<Time<Real>>,
+    mut cameras: Query<(&mut OrbitCamera, &mut Transform)>,
 ) {
-    for (orbit, mut transform) in &mut cameras {
+    for (mut orbit, mut transform) in &mut cameras {
+        orbit.advance_zoom(time.delta_secs());
         *transform = orbit.transform();
     }
 }
