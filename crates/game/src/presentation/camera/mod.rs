@@ -7,6 +7,9 @@ use bevy::{
     window::PrimaryWindow,
 };
 
+#[cfg(test)]
+mod tests;
+
 const CAMERA_FOCUS_METRES: Vec3 = Vec3::ZERO;
 
 const INITIAL_YAW_DEGREES: f32 = 45.0;
