@@ -9,7 +9,7 @@ edition = "2024"
 publish = false
 
 [workspace.dependencies]
-bevy = "=0.20.0"
+bevy = { version = "=0.20.0", features = ["bevy_settings"] }
 bevy_app = "=0.20.0"
 bevy_color = "0.20"
 bevy_ecs = "=0.20.0"
