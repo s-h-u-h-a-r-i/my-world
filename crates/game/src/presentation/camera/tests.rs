@@ -1,13 +1,18 @@
 //! Camera behavior tests. No renderer, native window, or real-time waiting.
 
-use std::time::Duration;
+use std::{f32::consts::TAU, time::Duration};
 
 use bevy::{
-    input::touch::TouchPhase,
+    input::{
+        mouse::{AccumulatedMouseMotion, MouseScrollUnit, MouseWheel},
+        touch::TouchPhase,
+    },
+    prelude::*,
     time::{TimePlugin, TimeUpdateStrategy, Virtual},
+    window::{CursorGrabMode, CursorOptions, PrimaryWindow},
 };
 
-use super::*;
+use super::{CameraPlugin, components::*, settings::*, systems::*};
 
 fn assert_close(actual: f32, expected: f32) {
     let tolerance = 0.00001;
@@ -30,27 +35,25 @@ fn orbit(zoom: f32, target_zoom: f32) -> OrbitCamera {
 /// The Window here is only ECS data: WindowPlugin and rendering are never added.
 fn camera_app(frame_duration: Duration) -> (App, Entity, Entity) {
     let mut app = App::new();
-    app.add_plugins(TimePlugin)
+    app.add_plugins((TimePlugin, CameraPlugin))
         .init_resource::<ButtonInput<MouseButton>>()
         .init_resource::<AccumulatedMouseMotion>()
         .add_message::<MouseWheel>()
-        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::ZERO))
-        .add_systems(Update, (control_camera, update_camera_transform).chain());
-
-    // Time<Real> initializes its first timestamp on the first update.
-    app.update();
-    app.insert_resource(TimeUpdateStrategy::ManualDuration(frame_duration));
-
+        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::ZERO));
     let mut window = Window {
         focused: true,
         ..default()
     };
     window.set_cursor_position(Some(Vec2::new(100.0, 100.0)));
     let window_entity = app.world_mut().spawn((window, PrimaryWindow)).id();
-
-    let camera = orbit(INITIAL_ZOOM, INITIAL_ZOOM);
-    let transform = camera.transform();
-    let camera_entity = app.world_mut().spawn((camera, transform)).id();
+    // Run the actual feature's startup and initialize its clocks.
+    app.update();
+    app.insert_resource(TimeUpdateStrategy::ManualDuration(frame_duration));
+    let camera_entity = {
+        let world = app.world_mut();
+        let mut cameras = world.query_filtered::<Entity, With<OrbitCamera>>();
+        cameras.single(world).unwrap()
+    };
 
     (app, camera_entity, window_entity)
 }
@@ -86,13 +89,13 @@ fn step(app: &mut App) {
 fn zoom_covers_half_the_remaining_gap_per_half_life() {
     let mut camera = orbit(ZOOM_MAX, ZOOM_MIN);
 
-    camera.advance_zoom(0.0);
+    advance_zoom(&mut camera, 0.0);
     assert_eq!(camera.zoom, ZOOM_MAX);
 
-    camera.advance_zoom(ZOOM_HALF_LIFE_SECONDS);
+    advance_zoom(&mut camera, ZOOM_HALF_LIFE_SECONDS);
     assert_close(camera.zoom, 0.5);
 
-    camera.advance_zoom(ZOOM_HALF_LIFE_SECONDS);
+    advance_zoom(&mut camera, ZOOM_HALF_LIFE_SECONDS);
     assert_close(camera.zoom, 0.25);
 }
 
@@ -101,12 +104,12 @@ fn zoom_response_is_consistent_across_frame_rates() {
     // Half a second, split into the frame counts for 30, 60, and 144 FPS.
     let elapsed_seconds = 0.5;
     let mut reference = orbit(ZOOM_MAX, ZOOM_MIN);
-    reference.advance_zoom(elapsed_seconds);
+    advance_zoom(&mut reference, elapsed_seconds);
 
     for frame_count in [15, 30, 72] {
         let mut camera = orbit(ZOOM_MAX, ZOOM_MIN);
         for _ in 0..frame_count {
-            camera.advance_zoom(elapsed_seconds / frame_count as f32);
+            advance_zoom(&mut camera, elapsed_seconds / frame_count as f32);
         }
         assert_close(camera.zoom, reference.zoom);
     }
@@ -119,7 +122,7 @@ fn zoom_approaches_both_limits_without_overshooting_and_settles_exactly() {
         let mut previous = start;
 
         for _ in 0..30 {
-            camera.advance_zoom(ZOOM_HALF_LIFE_SECONDS);
+            advance_zoom(&mut camera, ZOOM_HALF_LIFE_SECONDS);
 
             assert!((ZOOM_MIN..=ZOOM_MAX).contains(&camera.zoom));
             assert!(
@@ -146,7 +149,7 @@ fn displayed_zoom_controls_distance_and_tilt_while_orbit_keeps_focus() {
             camera.focus = Vec3::new(7.0, 2.0, -3.0);
             camera.yaw_radians = yaw;
 
-            let transform = camera.transform();
+            let transform = camera_transform(&camera);
             let offset = transform.translation - camera.focus;
             let elevation = offset.y.atan2(offset.x.hypot(offset.z)).to_degrees();
             let forward = transform.rotation * Vec3::NEG_Z;
@@ -181,7 +184,7 @@ fn wheel_input_starts_a_transition_that_continues_without_more_input() {
 
     assert_eq!(state(&app, camera).zoom, target);
     let transform = app.world().get::<Transform>(camera).unwrap();
-    let expected = state(&app, camera).transform();
+    let expected = camera_transform(state(&app, camera));
     assert!(transform.translation.distance(expected.translation) < 0.00001);
 }
 
@@ -409,5 +412,264 @@ fn camera_zoom_keeps_advancing_when_virtual_game_time_is_paused() {
     assert_eq!(
         app.world().resource::<Time<Virtual>>().delta(),
         Duration::ZERO
+    );
+}
+
+const FRAME_SECONDS: f32 = 1.0 / 60.0;
+
+fn drag_camera_fast(app: &mut App) {
+    app.world_mut()
+        .resource_mut::<ButtonInput<MouseButton>>()
+        .press(MouseButton::Right);
+    for _ in 0..6 {
+        mouse_motion(app, Vec2::new(40.0, 0.0));
+        step(app);
+    }
+}
+
+#[test]
+fn releasing_a_fast_drag_unlocks_the_cursor_while_the_camera_coasts() {
+    let (mut app, camera, window) = camera_app(Duration::from_secs_f32(FRAME_SECONDS));
+    drag_camera_fast(&mut app);
+    assert_eq!(
+        app.world().get::<CursorOptions>(window).unwrap().grab_mode,
+        CursorGrabMode::Locked
+    );
+
+    let previous_yaw = state(&app, camera).yaw_radians;
+    app.world_mut()
+        .resource_mut::<ButtonInput<MouseButton>>()
+        .release(MouseButton::Right);
+    step(&mut app);
+
+    assert_eq!(
+        app.world().get::<CursorOptions>(window).unwrap().grab_mode,
+        CursorGrabMode::None
+    );
+    assert_ne!(state(&app, camera).yaw_radians, previous_yaw);
+    assert!(
+        app.world()
+            .get::<RotationInertia>(camera)
+            .unwrap()
+            .angular_velocity
+            < 0.0
+    );
+}
+
+#[test]
+fn stopping_the_mouse_before_release_keeps_the_camera_still() {
+    let (mut app, camera, window) = camera_app(Duration::from_secs_f32(FRAME_SECONDS));
+    drag_camera_fast(&mut app);
+    for _ in 0..6 {
+        step(&mut app);
+    }
+
+    let previous_yaw = state(&app, camera).yaw_radians;
+    app.world_mut()
+        .resource_mut::<ButtonInput<MouseButton>>()
+        .release(MouseButton::Right);
+    step(&mut app);
+    step(&mut app);
+
+    assert_eq!(state(&app, camera).yaw_radians, previous_yaw);
+    assert_eq!(
+        app.world().get::<CursorOptions>(window).unwrap().grab_mode,
+        CursorGrabMode::None
+    );
+}
+
+#[test]
+fn a_new_right_press_catches_the_camera_without_mouse_motion() {
+    let (mut app, camera, window) = camera_app(Duration::from_secs_f32(FRAME_SECONDS));
+    drag_camera_fast(&mut app);
+    app.world_mut()
+        .resource_mut::<ButtonInput<MouseButton>>()
+        .release(MouseButton::Right);
+    step(&mut app);
+
+    let previous_yaw = state(&app, camera).yaw_radians;
+    app.world_mut()
+        .resource_mut::<ButtonInput<MouseButton>>()
+        .press(MouseButton::Right);
+    step(&mut app);
+
+    assert_eq!(state(&app, camera).yaw_radians, previous_yaw);
+    assert_eq!(
+        app.world()
+            .get::<RotationInertia>(camera)
+            .unwrap()
+            .angular_velocity,
+        0.0
+    );
+    assert_eq!(
+        app.world().get::<CursorOptions>(window).unwrap().grab_mode,
+        CursorGrabMode::Locked
+    );
+}
+
+#[test]
+fn focus_loss_unlocks_the_cursor_and_cancels_drag_or_coast() {
+    for already_coasting in [false, true] {
+        let (mut app, camera, window) = camera_app(Duration::from_secs_f32(FRAME_SECONDS));
+        drag_camera_fast(&mut app);
+        if already_coasting {
+            app.world_mut()
+                .resource_mut::<ButtonInput<MouseButton>>()
+                .release(MouseButton::Right);
+            step(&mut app);
+        }
+
+        let previous_yaw = state(&app, camera).yaw_radians;
+        app.world_mut().get_mut::<Window>(window).unwrap().focused = false;
+        step(&mut app);
+
+        assert_eq!(state(&app, camera).yaw_radians, previous_yaw);
+        assert_eq!(
+            app.world()
+                .get::<RotationInertia>(camera)
+                .unwrap()
+                .angular_velocity,
+            0.0
+        );
+        assert_eq!(
+            app.world().get::<CursorOptions>(window).unwrap().grab_mode,
+            CursorGrabMode::None
+        );
+
+        app.world_mut()
+            .resource_mut::<ButtonInput<MouseButton>>()
+            .release(MouseButton::Right);
+        app.world_mut().get_mut::<Window>(window).unwrap().focused = true;
+        step(&mut app);
+        assert_eq!(state(&app, camera).yaw_radians, previous_yaw);
+    }
+}
+
+fn drag_at(inertia: &mut RotationInertia, speed_degrees: f32, frames: usize) {
+    let delta = speed_degrees.to_radians() * FRAME_SECONDS;
+    for _ in 0..frames {
+        advance_rotation(inertia, true, delta, FRAME_SECONDS);
+    }
+}
+
+#[test]
+fn dragging_follows_input_directly() {
+    let mut inertia = RotationInertia::default();
+    let delta = 12.0_f32.to_radians();
+    assert_eq!(
+        advance_rotation(&mut inertia, true, delta, FRAME_SECONDS),
+        delta
+    );
+}
+
+#[test]
+fn fast_release_coasts_in_either_direction_and_eventually_stops() {
+    for direction in [-1.0, 1.0] {
+        let mut inertia = RotationInertia::default();
+        drag_at(&mut inertia, direction * 120.0, 6);
+
+        let mut previous = advance_rotation(&mut inertia, false, 0.0, FRAME_SECONDS);
+        assert!(previous * direction > 0.0);
+
+        for _ in 0..240 {
+            let next = advance_rotation(&mut inertia, false, 0.0, FRAME_SECONDS);
+            assert!(next * direction >= 0.0);
+            assert!(next.abs() <= previous.abs());
+            previous = next;
+        }
+        assert_eq!(previous, 0.0);
+        assert_eq!(inertia.angular_velocity, 0.0);
+    }
+}
+
+#[test]
+fn slow_release_does_not_launch_a_coast() {
+    let mut inertia = RotationInertia::default();
+    drag_at(&mut inertia, COAST_LAUNCH_SPEED_DEGREES_PER_SECOND / 2.0, 6);
+    assert_eq!(
+        advance_rotation(&mut inertia, false, 0.0, FRAME_SECONDS),
+        0.0
+    );
+}
+
+#[test]
+fn stopping_before_release_discards_the_earlier_fast_motion() {
+    let mut inertia = RotationInertia::default();
+    drag_at(&mut inertia, 120.0, 6);
+    drag_at(&mut inertia, 0.0, 6);
+    assert_eq!(
+        advance_rotation(&mut inertia, false, 0.0, FRAME_SECONDS),
+        0.0
+    );
+}
+
+#[test]
+fn a_tiny_movement_on_release_after_stopping_does_not_launch_a_coast() {
+    let mut inertia = RotationInertia::default();
+    drag_at(&mut inertia, 120.0, 6);
+    drag_at(&mut inertia, 0.0, 6);
+
+    let slight_movement = 0.1_f32.to_radians();
+    assert_eq!(
+        advance_rotation(&mut inertia, false, slight_movement, FRAME_SECONDS),
+        0.0
+    );
+}
+
+#[test]
+fn pressing_again_catches_an_existing_coast() {
+    let mut inertia = RotationInertia::default();
+    drag_at(&mut inertia, 120.0, 6);
+    assert!(advance_rotation(&mut inertia, false, 0.0, FRAME_SECONDS) > 0.0);
+
+    assert_eq!(
+        advance_rotation(&mut inertia, true, 0.0, FRAME_SECONDS),
+        0.0
+    );
+    assert_eq!(inertia.angular_velocity, 0.0);
+    assert_eq!(
+        advance_rotation(&mut inertia, false, 0.0, FRAME_SECONDS),
+        0.0
+    );
+}
+
+#[test]
+fn coast_distance_is_consistent_across_frame_rates_including_final_stop() {
+    let mut distances = Vec::new();
+    // Two seconds as one update, or as 30, 60, and 144 FPS updates.
+    for frames in [1, 60, 120, 288] {
+        let mut inertia = RotationInertia {
+            angular_velocity: 120.0_f32.to_radians(),
+            ..Default::default()
+        };
+        let mut distance = 0.0;
+        for _ in 0..frames {
+            distance += advance_rotation(&mut inertia, false, 0.0, 2.0 / frames as f32);
+        }
+        assert_eq!(inertia.angular_velocity, 0.0);
+        distances.push(distance);
+    }
+
+    for distance in &distances[1..] {
+        assert!((distance - distances[0]).abs() < 0.00001);
+    }
+}
+
+#[test]
+fn cancellation_discards_both_coasting_and_drag_history() {
+    let mut inertia = RotationInertia::default();
+    drag_at(&mut inertia, 120.0, 6);
+    cancel_rotation(&mut inertia);
+    assert_eq!(
+        advance_rotation(&mut inertia, false, 0.0, FRAME_SECONDS),
+        0.0
+    );
+
+    drag_at(&mut inertia, 120.0, 6);
+    assert!(advance_rotation(&mut inertia, false, 0.0, FRAME_SECONDS) > 0.0);
+    cancel_rotation(&mut inertia);
+    assert_eq!(
+        advance_rotation(&mut inertia, false, 0.0, FRAME_SECONDS),
+        0.0
     );
 }
