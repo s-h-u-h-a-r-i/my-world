@@ -1,13 +1,116 @@
-use bevy::prelude::*;
+use std::f32::consts::TAU;
 
-const CAMERA_POSITION_METRES: Vec3 = Vec3::new(18.0, 18.0, 24.0);
-const CAMERA_TARGET_METRES: Vec3 = Vec3::ZERO;
+use bevy::{
+    input::mouse::{AccumulatedMouseMotion, MouseScrollUnit, MouseWheel},
+    prelude::*,
+    window::PrimaryWindow,
+};
+
+const CAMERA_FOCUS_METRES: Vec3 = Vec3::ZERO;
+
+const INITIAL_YAW_DEGREES: f32 = 45.0;
+const INITIAL_ZOOM: f32 = 0.75;
+
+const ZOOM_MIN: f32 = 0.0;
+const ZOOM_MAX: f32 = 1.0;
+
+const NEAR_DISTANCE_METRES: f32 = 4.0;
+const FAR_DISTANCE_METRES: f32 = 40.0;
+const NEAR_ELEVATION_DEGREES: f32 = 15.0;
+const FAR_ELEVATION_DEGREES: f32 = 60.0;
+
+const ORBIT_DEGREES_PER_PIXEL: f32 = 0.25;
+const ZOOM_PER_SCROLL_LINE: f32 = 0.08;
+const SCROLL_PIXELS_PER_LINE: f32 = 40.0;
+
+#[derive(Component)]
+pub(super) struct OrbitCamera {
+    focus: Vec3,
+    yaw_radians: f32,
+    zoom: f32,
+}
+
+impl OrbitCamera {
+    fn transform(&self) -> Transform {
+        let distance =
+            NEAR_DISTANCE_METRES + (FAR_DISTANCE_METRES - NEAR_DISTANCE_METRES) * self.zoom;
+        let elevation_degrees =
+            NEAR_ELEVATION_DEGREES + (FAR_ELEVATION_DEGREES - NEAR_ELEVATION_DEGREES) * self.zoom;
+
+        let elevation_radians = elevation_degrees.to_radians();
+
+        let horizontal_distance = distance * elevation_radians.cos();
+        let height = distance * elevation_radians.sin();
+
+        let offset = Vec3::new(
+            horizontal_distance * self.yaw_radians.sin(),
+            height,
+            horizontal_distance * self.yaw_radians.cos(),
+        );
+
+        Transform::from_translation(self.focus + offset).looking_at(self.focus, Vec3::Y)
+    }
+}
 
 pub(super) fn spawn_camera(mut commands: Commands) {
+    let orbit = OrbitCamera {
+        focus: CAMERA_FOCUS_METRES,
+        yaw_radians: INITIAL_YAW_DEGREES.to_radians(),
+        zoom: INITIAL_ZOOM,
+    };
+
+    let transform = orbit.transform();
+
     commands.spawn((
         Name::new("Main Camera"),
         Camera3d::default(),
-        Transform::from_translation(CAMERA_POSITION_METRES)
-            .looking_at(CAMERA_TARGET_METRES, Vec3::Y),
+        orbit,
+        transform,
     ));
+}
+
+pub(super) fn control_camera(
+    buttons: Res<ButtonInput<MouseButton>>,
+    mouse_motion: Res<AccumulatedMouseMotion>,
+    mut mouse_wheel: MessageReader<MouseWheel>,
+    windows: Query<&Window, With<PrimaryWindow>>,
+    mut cameras: Query<&mut OrbitCamera>,
+) {
+    let scroll_lines: f32 = mouse_wheel
+        .read()
+        .map(|event| match event.unit {
+            MouseScrollUnit::Line => event.y,
+            MouseScrollUnit::Pixel => event.y / SCROLL_PIXELS_PER_LINE,
+        })
+        .sum();
+
+    let Ok(window) = windows.single() else {
+        return;
+    };
+
+    if !window.focused || window.cursor_position().is_none() {
+        return;
+    }
+
+    let orbit_pixels = if buttons.pressed(MouseButton::Right) {
+        mouse_motion.delta.x
+    } else {
+        0.0
+    };
+
+    for mut camera in &mut cameras {
+        camera.yaw_radians = (camera.yaw_radians
+            - orbit_pixels * ORBIT_DEGREES_PER_PIXEL.to_radians())
+        .rem_euclid(TAU);
+
+        camera.zoom = (camera.zoom - scroll_lines * ZOOM_PER_SCROLL_LINE).clamp(ZOOM_MIN, ZOOM_MAX);
+    }
+}
+
+pub(super) fn update_camera_transform(
+    mut cameras: Query<(&OrbitCamera, &mut Transform), Changed<OrbitCamera>>,
+) {
+    for (orbit, mut transform) in &mut cameras {
+        *transform = orbit.transform();
+    }
 }

@@ -17,6 +17,10 @@ impl Plugin for PresentationPlugin {
                     lighting::spawn_lighting,
                     camera::spawn_camera,
                 ),
+            )
+            .add_systems(
+                Update,
+                (camera::control_camera, camera::update_camera_transform).chain(),
             );
     }
 }
