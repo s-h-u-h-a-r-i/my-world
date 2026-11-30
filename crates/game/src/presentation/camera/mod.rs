@@ -4,7 +4,7 @@ use bevy::{
     input::mouse::{AccumulatedMouseMotion, MouseScrollUnit, MouseWheel},
     prelude::*,
     time::Real,
-    window::PrimaryWindow,
+    window::{CursorGrabMode, CursorOptions, PrimaryWindow},
 };
 
 #[cfg(test)]
@@ -101,35 +101,35 @@ pub(super) fn control_camera(
     buttons: Res<ButtonInput<MouseButton>>,
     mouse_motion: Res<AccumulatedMouseMotion>,
     mut mouse_wheel: MessageReader<MouseWheel>,
-    windows: Query<&Window, With<PrimaryWindow>>,
+    mut windows: Query<(&Window, &mut CursorOptions), With<PrimaryWindow>>,
     mut cameras: Query<&mut OrbitCamera>,
 ) {
-    let wheel_events: Vec<(MouseScrollUnit, f32)> = mouse_wheel
+    let scroll_lines: f32 = mouse_wheel
         .read()
-        .map(|event| (event.unit, event.y))
-        .collect();
-
-    let scroll_lines: f32 = wheel_events
-        .iter()
-        .map(|(unit, amount)| match unit {
-            MouseScrollUnit::Line => *amount,
-            MouseScrollUnit::Pixel => *amount / SCROLL_PIXELS_PER_LINE,
+        .map(|event| match event.unit {
+            MouseScrollUnit::Line => event.y,
+            MouseScrollUnit::Pixel => event.y / SCROLL_PIXELS_PER_LINE,
         })
         .sum();
 
-    let Ok(window) = windows.single() else {
+    let Ok((window, mut cursor)) = windows.single_mut() else {
         return;
+    };
+
+    let rotating =
+        window.focused && window.cursor_position().is_some() && buttons.pressed(MouseButton::Right);
+
+    cursor.grab_mode = if rotating {
+        CursorGrabMode::Locked
+    } else {
+        CursorGrabMode::None
     };
 
     if window.cursor_position().is_none() {
         return;
     }
 
-    let orbit_pixels = if window.focused && buttons.pressed(MouseButton::Right) {
-        mouse_motion.delta.x
-    } else {
-        0.0
-    };
+    let orbit_pixels = if rotating { mouse_motion.delta.x } else { 0.0 };
 
     let zoom_change = -scroll_lines * ZOOM_PER_SCROLL_LINE;
 
