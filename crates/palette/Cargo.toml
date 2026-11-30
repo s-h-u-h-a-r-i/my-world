@@ -1,8 +1,0 @@
-[package]
-name = "palette"
-version.workspace = true
-edition.workspace = true
-publish.workspace = true
-
-[dependencies]
-bevy_color.workspace = true

@@ -22,7 +22,7 @@
       "args": [
         "watch",
         "-w", "Cargo.toml",
-        "-w", "crates",
+        "-w", "src",
         "-x", "build -p my_world"
       ],
       "options": {
@@ -48,7 +48,7 @@
       "args": [
         "watch",
         "-w", "Cargo.toml",
-        "-w", "crates",
+        "-w", "src",
         "-x", "run -p my_world"
       ],
       "options": {

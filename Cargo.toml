@@ -1,21 +1,11 @@
-[workspace]
-members = ["crates/palette", "crates/simulation", "crates/game"]
-default-members = ["crates/game"]
-resolver = "3"
-
-[workspace.package]
+[package]
+name = "my_world"
 version = "0.1.0"
 edition = "2024"
 publish = false
 
-[workspace.dependencies]
-bevy = { version = "=0.20.0", features = ["bevy_settings"] }
-bevy_app = "=0.20.0"
-bevy_color = "0.20"
-bevy_ecs = "=0.20.0"
-bevy_time = "=0.20.0"
-palette = { path = "crates/palette" }
-simulation = { path = "crates/simulation" }
+[dependencies]
+bevy = "=0.20.0"
 
 [profile.dev]
 opt-level = 1
