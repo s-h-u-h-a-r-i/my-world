@@ -19,6 +19,7 @@ fn camera_app() -> (App, Entity, Entity) {
     app.update();
 
     let world = app.world_mut();
+
     let camera = world
         .query_filtered::<Entity, With<PlayerCamera>>()
         .single(world)
@@ -28,23 +29,26 @@ fn camera_app() -> (App, Entity, Entity) {
 }
 
 fn update_projection(app: &mut App, entity: Entity) {
-    // Use the projection spawned by the real plugin. Only viewport data is
-    // supplied here, replacing the renderer's camera update in this headless test.
+    // Use the real camera's projection, supplying viewport data headlessly.
     let clip_from_view = {
         let mut projection = app.world_mut().get_mut::<Projection>(entity).unwrap();
+
         let Projection::Perspective(projection) = &mut *projection else {
             panic!("the player camera should use a perspective projection");
         };
 
         projection.update(VIEWPORT_SIZE_PIXELS.x as f32, VIEWPORT_SIZE_PIXELS.y as f32);
+
         projection.get_clip_from_view()
     };
 
     let mut camera = app.world_mut().get_mut::<Camera>(entity).unwrap();
+
     camera.computed.target_info = Some(RenderTargetInfo {
         physical_size: VIEWPORT_SIZE_PIXELS,
         scale_factor: 1.0,
     });
+
     camera.computed.clip_from_view = clip_from_view;
 }
 
@@ -60,6 +64,7 @@ fn screen_position(app: &App, entity: Entity, point: Vec3) -> Vec2 {
 #[test]
 fn spawned_player_camera_has_a_valid_vertical_field_of_view() {
     let (app, _, entity) = camera_app();
+
     let Projection::Perspective(projection) = app.world().get::<Projection>(entity).unwrap() else {
         panic!("the player camera should use a perspective projection");
     };
@@ -81,6 +86,7 @@ fn player_camera_keeps_the_view_upright_and_preserves_character_framing() {
     for position in [DVec3::ZERO, DVec3::new(10.0, 2.0, -5.0)] {
         *app.world_mut().get_mut::<WorldPosition>(character).unwrap() =
             WorldPosition::new(position);
+
         app.update();
 
         let feet = position.as_vec3();
@@ -88,7 +94,6 @@ fn player_camera_keeps_the_view_upright_and_preserves_character_framing() {
         let above = screen_position(&app, camera, feet + Vec3::Y);
         let right = screen_position(&app, camera, feet + Vec3::X);
 
-        // Screen Y increases downwards: an elevated point must appear higher.
         assert!(
             above.y < screen.y,
             "the image must not be vertically inverted"
@@ -97,12 +102,109 @@ fn player_camera_keeps_the_view_upright_and_preserves_character_framing() {
             right.x > screen.x,
             "the image must not be horizontally mirrored"
         );
-        assert!(screen.x > 0.0 && screen.x < VIEWPORT_SIZE_PIXELS.x as f32 / 2.0);
-        assert!(screen.y > 0.0 && screen.y < VIEWPORT_SIZE_PIXELS.y as f32);
+        assert!(screen.x > 0.0);
+        assert!(screen.x < VIEWPORT_SIZE_PIXELS.x as f32 / 2.0);
+        assert!(screen.y > 0.0);
+        assert!(screen.y < VIEWPORT_SIZE_PIXELS.y as f32);
 
         if let Some(previous) = previous {
             assert!(screen.distance(previous) < SCREEN_POSITION_TOLERANCE_PIXELS);
         }
+
         previous = Some(screen);
     }
+}
+
+#[test]
+fn look_requests_orbit_the_camera_without_changing_the_local_offset() {
+    let (mut app, character, entity) = camera_app();
+    let before = *app.world().get::<Transform>(entity).unwrap();
+
+    app.world_mut()
+        .write_message(super::CameraLookRequested::new(-0.4, 0.2));
+
+    app.update();
+
+    let transform = app.world().get::<Transform>(entity).unwrap();
+
+    let position = app
+        .world()
+        .get::<WorldPosition>(character)
+        .unwrap()
+        .coordinates()
+        .as_vec3();
+
+    let pivot = position + super::settings::PIVOT_OFFSET_METRES;
+    let local_offset = transform.rotation.inverse() * (transform.translation - pivot);
+
+    assert!(transform.forward().x > before.forward().x);
+    assert!(transform.forward().y > before.forward().y);
+
+    assert!(local_offset.distance(super::settings::POSITION_OFFSET_METRES) < 0.0001);
+
+    assert!(transform.up().dot(Vec3::Y) > 0.0);
+}
+
+#[test]
+fn pitch_limits_keep_the_camera_above_the_flat_ground() {
+    let (mut app, _, entity) = camera_app();
+
+    for (delta, expected) in [
+        (100.0, super::settings::MAX_PITCH_DEGREES),
+        (-100.0, super::settings::MIN_PITCH_DEGREES),
+    ] {
+        app.world_mut()
+            .write_message(super::CameraLookRequested::new(0.0, delta));
+
+        app.update();
+
+        let state = app.world().get::<PlayerCamera>(entity).unwrap();
+
+        assert!((state.pitch_radians - expected.to_radians()).abs() < 0.0001);
+
+        assert!(app.world().get::<Transform>(entity).unwrap().translation.y > 0.0);
+    }
+}
+
+#[test]
+fn a_complete_yaw_rotation_returns_to_the_same_view() {
+    let (mut app, _, entity) = camera_app();
+    let before = *app.world().get::<Transform>(entity).unwrap();
+
+    app.world_mut()
+        .write_message(super::CameraLookRequested::new(std::f32::consts::TAU, 0.0));
+
+    app.update();
+
+    let after = app.world().get::<Transform>(entity).unwrap();
+
+    assert!(before.translation.distance(after.translation) < 0.0001);
+    assert!(before.forward().distance(*after.forward()) < 0.0001);
+}
+
+#[test]
+fn splitting_look_input_across_frames_produces_the_same_view() {
+    let (mut single, _, single_camera) = camera_app();
+    let (mut split, _, split_camera) = camera_app();
+
+    single
+        .world_mut()
+        .write_message(super::CameraLookRequested::new(0.5, 0.2));
+
+    single.update();
+
+    for _ in 0..10 {
+        split
+            .world_mut()
+            .write_message(super::CameraLookRequested::new(0.05, 0.02));
+
+        split.update();
+    }
+
+    let single = single.world().get::<Transform>(single_camera).unwrap();
+
+    let split = split.world().get::<Transform>(split_camera).unwrap();
+
+    assert!(single.translation.distance(split.translation) < 0.0001);
+    assert!(single.forward().distance(*split.forward()) < 0.0001);
 }

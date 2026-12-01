@@ -1,9 +1,11 @@
+mod input;
 mod presentation;
 
 use application::{ApplicationPlugin, SessionPlugin};
 use bevy::prelude::*;
 use simulation::SimulationPlugin;
 
+use input::PlayerInputPlugin;
 use presentation::PresentationPlugin;
 
 fn main() {
@@ -19,6 +21,7 @@ fn main() {
             SimulationPlugin,
             ApplicationPlugin,
             SessionPlugin,
+            PlayerInputPlugin,
             PresentationPlugin,
         ))
         .run();

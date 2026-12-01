@@ -2,6 +2,8 @@ mod camera;
 mod character;
 mod environment;
 
+pub(crate) use camera::CameraLookRequested;
+
 use bevy::prelude::*;
 
 pub(crate) struct PresentationPlugin;
