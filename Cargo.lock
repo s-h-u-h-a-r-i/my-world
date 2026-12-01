@@ -3689,6 +3689,7 @@ version = "0.1.0"
 dependencies = [
  "bevy",
  "my_world_application",
+ "my_world_palette",
  "my_world_simulation",
 ]
 
@@ -3700,6 +3701,13 @@ dependencies = [
  "bevy_ecs",
  "bevy_time",
  "my_world_simulation",
+]
+
+[[package]]
+name = "my_world_palette"
+version = "0.1.0"
+dependencies = [
+ "bevy_color",
 ]
 
 [[package]]

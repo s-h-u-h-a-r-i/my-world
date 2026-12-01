@@ -1,6 +1,10 @@
-use application::ApplicationPlugin;
+mod presentation;
+
+use application::{ApplicationPlugin, SessionPlugin};
 use bevy::prelude::*;
 use simulation::SimulationPlugin;
+
+use presentation::PresentationPlugin;
 
 fn main() {
     App::new()
@@ -14,6 +18,8 @@ fn main() {
             }),
             SimulationPlugin,
             ApplicationPlugin,
+            SessionPlugin,
+            PresentationPlugin,
         ))
         .run();
 }

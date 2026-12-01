@@ -1,5 +1,10 @@
 [workspace]
-members = ["crates/simulation", "crates/application", "crates/desktop"]
+members = [
+    "crates/simulation",
+    "crates/application",
+    "crates/desktop",
+    "crates/palette",
+]
 default-members = ["crates/desktop"]
 resolver = "3"
 
@@ -14,8 +19,10 @@ bevy_app = "=0.20.0"
 bevy_ecs = "=0.20.0"
 bevy_math = "0.20"
 bevy_time = "=0.20.0"
+bevy_color = "0.20"
 simulation = { package = "my_world_simulation", path = "crates/simulation" }
 application = { package = "my_world_application", path = "crates/application" }
+palette = { package = "my_world_palette", path = "crates/palette" }
 
 [profile.dev]
 opt-level = 1

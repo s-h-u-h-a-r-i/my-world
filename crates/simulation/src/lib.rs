@@ -2,7 +2,9 @@ mod characters;
 mod world;
 
 pub use bevy_math::DVec3;
-pub use characters::{MovementEnvironment, MovementIntent, MovementResolver, MovementSpeed};
+pub use characters::{
+    Character, MovementEnvironment, MovementIntent, MovementResolver, MovementSpeed,
+};
 pub use world::WorldPosition;
 
 use bevy_app::{App, Plugin};

@@ -8,3 +8,4 @@ publish.workspace = true
 bevy.workspace = true
 simulation.workspace = true
 application.workspace = true
+palette.workspace = true
