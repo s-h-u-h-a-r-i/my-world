@@ -3,7 +3,7 @@ mod world;
 
 pub use bevy_math::DVec3;
 pub use characters::{
-    Character, MovementEnvironment, MovementIntent, MovementResolver, MovementSpeed,
+    BodyFacing, Character, MovementEnvironment, MovementIntent, MovementResolver, MovementSpeed,
 };
 pub use world::WorldPosition;
 
