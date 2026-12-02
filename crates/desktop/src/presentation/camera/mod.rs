@@ -7,6 +7,7 @@ mod systems;
 mod tests;
 
 pub(crate) use commands::CameraLookRequested;
+pub(crate) use components::PlayerCamera;
 
 use application::{ApplicationSystems, PlayerLookRequested};
 use bevy::prelude::*;

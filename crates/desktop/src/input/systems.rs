@@ -1,10 +1,13 @@
+use application::PlayerMovementRequested;
 use bevy::input::mouse::AccumulatedMouseMotion;
+use bevy::math::DQuat;
 use bevy::prelude::*;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
+use simulation::{DVec3, MovementIntent};
 
 use super::resources::PointerCapture;
 use super::settings::MOUSE_LOOK_DEGREES_PER_PIXEL;
-use crate::presentation::CameraLookRequested;
+use crate::presentation::{CameraLookRequested, PlayerCamera};
 
 pub(super) fn update_pointer_capture(
     keys: Res<ButtonInput<KeyCode>>,
@@ -52,4 +55,37 @@ pub(super) fn send_look_requests(
         -motion.delta.x * radians_per_pixel,
         -motion.delta.y * radians_per_pixel,
     ));
+}
+
+pub(super) fn send_movement_requests(
+    keys: Res<ButtonInput<KeyCode>>,
+    capture: Res<PointerCapture>,
+    cameras: Query<&PlayerCamera>,
+    mut requests: MessageWriter<PlayerMovementRequested>,
+) {
+    let mut intent = MovementIntent::default();
+
+    if capture.active
+        && let Ok(camera) = cameras.single()
+    {
+        let mut local_direction = DVec3::ZERO;
+
+        if keys.pressed(KeyCode::KeyW) {
+            local_direction.z -= 1.0;
+        }
+        if keys.pressed(KeyCode::KeyS) {
+            local_direction.z += 1.0;
+        }
+        if keys.pressed(KeyCode::KeyA) {
+            local_direction.x -= 1.0;
+        }
+        if keys.pressed(KeyCode::KeyD) {
+            local_direction.x += 1.0;
+        }
+
+        let rotation = DQuat::from_rotation_y(f64::from(camera.yaw_radians()));
+        intent = MovementIntent::new(rotation * local_direction);
+    };
+
+    requests.write(PlayerMovementRequested(intent));
 }
