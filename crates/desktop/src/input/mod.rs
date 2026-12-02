@@ -8,6 +8,7 @@ mod tests;
 use bevy::input::InputSystems;
 use bevy::prelude::*;
 
+use crate::presentation::PlayerCameraSystems;
 use resources::PointerCapture;
 
 pub(crate) struct PlayerInputPlugin;
@@ -18,7 +19,8 @@ impl Plugin for PlayerInputPlugin {
             PreUpdate,
             (systems::update_pointer_capture, systems::send_look_requests)
                 .chain()
-                .after(InputSystems),
+                .after(InputSystems)
+                .before(PlayerCameraSystems::ApplyLook),
         );
     }
 }

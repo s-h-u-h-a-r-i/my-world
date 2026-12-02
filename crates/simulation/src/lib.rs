@@ -3,7 +3,8 @@ mod world;
 
 pub use bevy_math::DVec3;
 pub use characters::{
-    BodyFacing, Character, MovementEnvironment, MovementIntent, MovementResolver, MovementSpeed,
+    BodyFacing, BodyTurning, Character, LookIntent, MovementEnvironment, MovementIntent,
+    MovementResolver, MovementSpeed,
 };
 pub use world::WorldPosition;
 
@@ -17,6 +18,6 @@ pub struct SimulationPlugin;
 impl Plugin for SimulationPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(Time::<Fixed>::from_hz(SIMULATION_TICKS_PER_SECOND))
-            .add_plugins(characters::MovementPlugin);
+            .add_plugins((characters::MovementPlugin, characters::FacingPlugin));
     }
 }

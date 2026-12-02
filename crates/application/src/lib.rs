@@ -1,7 +1,9 @@
 mod player_control;
 mod session;
 
-pub use player_control::{ApplicationSystems, PlayedCharacter, PlayerMovementRequested};
+pub use player_control::{
+    ApplicationSystems, PlayedCharacter, PlayerLookRequested, PlayerMovementRequested,
+};
 pub use session::SessionPlugin;
 
 use bevy_app::{App, Plugin};

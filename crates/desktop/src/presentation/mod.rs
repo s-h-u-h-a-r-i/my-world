@@ -2,7 +2,7 @@ mod camera;
 mod character;
 mod environment;
 
-pub(crate) use camera::CameraLookRequested;
+pub(crate) use camera::{CameraLookRequested, PlayerCameraSystems};
 
 use bevy::prelude::*;
 

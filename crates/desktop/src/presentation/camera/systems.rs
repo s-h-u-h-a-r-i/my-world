@@ -1,8 +1,8 @@
 use std::f32::consts::TAU;
 
-use application::PlayedCharacter;
+use application::{PlayedCharacter, PlayerLookRequested};
 use bevy::prelude::*;
-use simulation::WorldPosition;
+use simulation::{LookIntent, WorldPosition};
 
 use super::commands::CameraLookRequested;
 use super::components::PlayerCamera;
@@ -24,15 +24,28 @@ pub(super) fn spawn_player_camera(mut commands: Commands) {
 pub(super) fn apply_look_requests(
     mut requests: MessageReader<CameraLookRequested>,
     mut cameras: Query<&mut PlayerCamera>,
+    mut look_requests: MessageWriter<PlayerLookRequested>,
 ) {
+    let Ok(mut camera) = cameras.single_mut() else {
+        requests.clear();
+        return;
+    };
+
+    let mut changed = false;
+
     for request in requests.read() {
-        for mut camera in &mut cameras {
-            camera.yaw_radians = (camera.yaw_radians + request.yaw_delta_radians).rem_euclid(TAU);
-            camera.pitch_radians = (camera.pitch_radians + request.pitch_delta_radians).clamp(
-                MIN_PITCH_DEGREES.to_radians(),
-                MAX_PITCH_DEGREES.to_radians(),
-            );
-        }
+        camera.yaw_radians = (camera.yaw_radians + request.yaw_delta_radians).rem_euclid(TAU);
+        camera.pitch_radians = (camera.pitch_radians + request.pitch_delta_radians).clamp(
+            MIN_PITCH_DEGREES.to_radians(),
+            MAX_PITCH_DEGREES.to_radians(),
+        );
+        changed = true;
+    }
+
+    if changed {
+        look_requests.write(PlayerLookRequested(LookIntent::from_yaw_radians(
+            f64::from(camera.yaw_radians),
+        )));
     }
 }
 
