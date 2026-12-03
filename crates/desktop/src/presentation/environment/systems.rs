@@ -1,30 +1,34 @@
-use bevy::prelude::*;
-
+use super::components::GroundVisual;
 use super::settings::*;
+use bevy::prelude::*;
+use simulation::{Ground, WorldPosition};
 
-pub(super) fn spawn_ground(
+pub(super) fn add_ground_visuals(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    grounds: Query<(Entity, &Ground, &WorldPosition), Without<GroundVisual>>,
 ) {
-    let mesh = meshes.add(
-        Plane3d::default()
-            .mesh()
-            .size(GROUND_WIDTH_METRES, GROUND_DEPTH_METRES),
-    );
+    for (entity, ground, position) in &grounds {
+        let mesh = meshes.add(
+            Plane3d::default()
+                .mesh()
+                .size(ground.width_metres(), ground.depth_metres()),
+        );
+        let material = materials.add(StandardMaterial {
+            base_color: GROUND,
+            perceptual_roughness: GROUND_ROUGHNESS,
+            ..default()
+        });
 
-    let material = materials.add(StandardMaterial {
-        base_color: GROUND,
-        perceptual_roughness: GROUND_ROUGHNESS,
-        ..default()
-    });
-
-    commands.spawn((
-        Name::new("Ground"),
-        Mesh3d(mesh),
-        MeshMaterial3d(material),
-        Transform::IDENTITY,
-    ));
+        commands.entity(entity).insert((
+            Name::new("Ground"),
+            GroundVisual,
+            Mesh3d(mesh),
+            MeshMaterial3d(material),
+            Transform::from_translation(position.coordinates().as_vec3()),
+        ));
+    }
 }
 
 pub(super) fn spawn_lighting(mut commands: Commands) {

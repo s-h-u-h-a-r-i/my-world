@@ -1,3 +1,4 @@
+mod components;
 mod settings;
 mod systems;
 
@@ -8,6 +9,7 @@ pub(super) struct EnvironmentPlugin;
 impl Plugin for EnvironmentPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(ClearColor(settings::BACKGROUND))
-            .add_systems(Startup, (systems::spawn_ground, systems::spawn_lighting));
+            .add_systems(Startup, systems::spawn_lighting)
+            .add_systems(Update, systems::add_ground_visuals);
     }
 }

@@ -3,7 +3,7 @@ mod presentation;
 
 use application::{ApplicationPlugin, SessionPlugin};
 use bevy::prelude::*;
-use simulation::SimulationPlugin;
+use simulation::{PhysicsPlugin, SimulationPlugin};
 
 use input::PlayerInputPlugin;
 use presentation::PresentationPlugin;
@@ -19,6 +19,7 @@ fn main() {
                 ..default()
             }),
             SimulationPlugin,
+            PhysicsPlugin,
             ApplicationPlugin,
             SessionPlugin,
             PlayerInputPlugin,
