@@ -9,3 +9,5 @@ bevy_app.workspace = true
 bevy_ecs.workspace = true
 bevy_math.workspace = true
 bevy_time.workspace = true
+avian3d.workspace = true
+bevy_transform.workspace = true

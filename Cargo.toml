@@ -20,6 +20,11 @@ bevy_ecs = "=0.20.0"
 bevy_math = "0.20"
 bevy_time = "=0.20.0"
 bevy_color = "0.20"
+bevy_transform = "=0.20.0"
+avian3d = { version = "=0.8.0", default-features = false, features = [
+    "3d",
+    "parry-f64",
+] }
 simulation = { package = "my_world_simulation", path = "crates/simulation" }
 application = { package = "my_world_application", path = "crates/application" }
 palette = { package = "my_world_palette", path = "crates/palette" }

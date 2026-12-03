@@ -13,8 +13,4 @@ impl WorldPosition {
     pub fn coordinates(self) -> DVec3 {
         self.0
     }
-
-    pub(crate) fn translate(&mut self, displacement: DVec3) {
-        *self = Self::new(self.0 + displacement);
-    }
 }
