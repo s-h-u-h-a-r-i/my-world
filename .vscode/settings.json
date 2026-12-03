@@ -1,7 +1,0 @@
-{
-  "rust-analyzer.cargo.buildScripts.enable": true,
-  "rust-analyzer.checkOnSave": true,
-  "files.watcherExclude": {
-    "**/target/**": true
-  }
-}
