@@ -1,5 +1,12 @@
-[package]
-name = "my_world"
-version = "0.1.0"
-edition = "2024"
-publish = false
+[workspace]
+members = ["crates/app", "crates/render"]
+resolver = "3"
+
+[workspace.dependencies]
+futures-lite = "2.7"
+wgpu = { version = "30.0.2", default-features = false, features = [
+    "std",
+    "dx12",
+    "vulkan",
+    "wgsl",
+] }

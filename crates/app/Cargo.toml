@@ -1,0 +1,10 @@
+[package]
+name = "my_world"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+futures-lite.workspace = true
+my_world_render = { path = "../render" }
+winit = "0.30.13"
