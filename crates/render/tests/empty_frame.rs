@@ -1,14 +1,14 @@
 use std::{sync::mpsc, time::Duration};
 
 use futures_lite::future::block_on;
-use my_world_render::{Frame, render_void};
+use my_world_render::{Frame, ViewportSize, render_void};
 
 #[test]
 fn void_replaces_existing_pixels_with_opaque_black() {
-    assert_eq!(render_pixel(render_void), [0, 0, 0, 255]);
+    assert_eq!(render_pixel(render_void), wgpu::Color::BLACK);
 }
 
-fn render_pixel(draw: impl FnOnce(Frame<'_>)) -> [u8; 4] {
+fn render_pixel(draw: impl FnOnce(Frame<'_>)) -> wgpu::Color {
     let instance =
         wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
     let adapter =
@@ -53,7 +53,10 @@ fn render_pixel(draw: impl FnOnce(Frame<'_>)) -> [u8; 4] {
         encoder: &mut encoder,
         target: &view,
         format: target.format(),
-        size: [1, 1],
+        size: ViewportSize {
+            width: 1,
+            height: 1,
+        },
     });
     encoder.copy_texture_to_buffer(
         target.as_image_copy(),
@@ -89,5 +92,11 @@ fn render_pixel(draw: impl FnOnce(Frame<'_>)) -> [u8; 4] {
         .slice(..)
         .get_mapped_range()
         .expect("read mapped pixels");
-    mapped[..4].try_into().expect("one RGBA pixel")
+    let [red, green, blue, alpha]: [u8; 4] = mapped[..4].try_into().expect("one RGBA pixel");
+    wgpu::Color {
+        r: f64::from(red) / 255.0,
+        g: f64::from(green) / 255.0,
+        b: f64::from(blue) / 255.0,
+        a: f64::from(alpha) / 255.0,
+    }
 }

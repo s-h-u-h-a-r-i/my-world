@@ -1,7 +1,7 @@
 use std::{error::Error, sync::Arc};
 
 use futures_lite::future::block_on;
-use my_world_render::{Frame, Present, SurfaceRender};
+use my_world_render::{Frame, Present, SurfaceRender, ViewportSize};
 use winit::{
     application::ApplicationHandler,
     dpi::LogicalSize,
@@ -43,7 +43,10 @@ impl Session {
         let size = window.inner_size();
         let renderer = block_on(SurfaceRender::new(
             Arc::clone(&window),
-            [size.width, size.height],
+            ViewportSize {
+                width: size.width,
+                height: size.height,
+            },
         ))?;
         Ok(Self { window, renderer })
     }
@@ -82,7 +85,10 @@ where
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::Resized(size) => {
-                session.renderer.resize([size.width, size.height]);
+                session.renderer.resize(ViewportSize {
+                    width: size.width,
+                    height: size.height,
+                });
                 session.window.request_redraw();
             }
             WindowEvent::Occluded(false) => session.window.request_redraw(),

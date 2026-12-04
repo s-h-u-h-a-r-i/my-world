@@ -1,6 +1,20 @@
+pub mod camera;
 mod surface;
 
 pub use surface::{Present, SurfaceRender};
+
+/// The width and height of a viewport in physical pixels.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ViewportSize {
+    pub width: u32,
+    pub height: u32,
+}
+
+impl ViewportSize {
+    pub const fn is_empty(self) -> bool {
+        self.width == 0 || self.height == 0
+    }
+}
 
 pub struct Frame<'a> {
     pub device: &'a wgpu::Device,
@@ -8,7 +22,7 @@ pub struct Frame<'a> {
     pub encoder: &'a mut wgpu::CommandEncoder,
     pub target: &'a wgpu::TextureView,
     pub format: wgpu::TextureFormat,
-    pub size: [u32; 2],
+    pub size: ViewportSize,
 }
 
 impl Frame<'_> {

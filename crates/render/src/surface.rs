@@ -2,7 +2,7 @@ use std::{error::Error, io};
 
 use wgpu::CurrentSurfaceTexture;
 
-use crate::Frame;
+use crate::{Frame, ViewportSize};
 
 pub enum Present {
     Presented,
@@ -15,13 +15,13 @@ pub struct SurfaceRender {
     device: wgpu::Device,
     queue: wgpu::Queue,
     config: wgpu::SurfaceConfiguration,
-    size: [u32; 2],
+    size: ViewportSize,
 }
 
 impl SurfaceRender {
     pub async fn new(
         target: impl Into<wgpu::SurfaceTarget<'static>>,
-        size: [u32; 2],
+        size: ViewportSize,
     ) -> Result<Self, Box<dyn Error>> {
         let instance =
             wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
@@ -34,7 +34,7 @@ impl SurfaceRender {
             .await?;
         let (device, queue) = adapter.request_device(&Default::default()).await?;
         let config = surface
-            .get_default_config(&adapter, size[0].max(1), size[1].max(1))
+            .get_default_config(&adapter, size.width.max(1), size.height.max(1))
             .ok_or_else(|| io::Error::other("No supported window surface format"))?;
 
         let mut renderer = Self {
@@ -42,20 +42,24 @@ impl SurfaceRender {
             device,
             queue,
             config,
-            size: [0, 0],
+            size: ViewportSize {
+                width: 0,
+                height: 0,
+            },
         };
         renderer.resize(size);
         Ok(renderer)
     }
 
-    pub fn resize(&mut self, size: [u32; 2]) {
+    pub fn resize(&mut self, size: ViewportSize) {
         if self.size == size {
             return;
         }
 
         self.size = size;
-        if !size.contains(&0) {
-            [self.config.width, self.config.height] = size;
+        if !size.is_empty() {
+            self.config.width = size.width;
+            self.config.height = size.height;
             self.surface.configure(&self.device, &self.config);
         }
     }
@@ -65,7 +69,7 @@ impl SurfaceRender {
         before_present: impl FnOnce(),
         draw: impl FnOnce(Frame<'_>),
     ) -> io::Result<Present> {
-        if self.size.contains(&0) {
+        if self.size.is_empty() {
             return Ok(Present::Hidden);
         }
 
