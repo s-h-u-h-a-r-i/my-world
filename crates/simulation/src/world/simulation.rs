@@ -1,6 +1,6 @@
 use crate::{
     BodyId, BodyInput, BodySample, Gravity, SimulationError, Vector3,
-    physics::velocity_verlet::{drift, half_kick},
+    physics::mechanics::{drift, half_kick},
 };
 
 pub struct Simulation {

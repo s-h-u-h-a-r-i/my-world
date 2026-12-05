@@ -1,6 +1,6 @@
 use std::fmt;
 
-use crate::physics::gravity::GravityError;
+use crate::physics::mechanics::GravityError;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SimulationError {

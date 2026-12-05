@@ -1,4 +1,3 @@
-pub(crate) mod gravity;
-pub(crate) mod velocity_verlet;
+pub(crate) mod mechanics;
 
-pub use gravity::Gravity;
+pub use mechanics::Gravity;

@@ -1,7 +1,3 @@
-mod id;
-mod input;
-mod sample;
+mod records;
 
-pub use id::BodyId;
-pub use input::BodyInput;
-pub use sample::BodySample;
+pub use records::{BodyId, BodyInput, BodySample};
