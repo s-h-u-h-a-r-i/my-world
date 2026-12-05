@@ -1,16 +1,16 @@
-use std::{error::Error, sync::Arc};
+use std::error::Error;
 
-use futures_lite::future::block_on;
-use my_world_render::{Frame, Present, SurfaceRender, ViewportSize};
+use my_world_render::{Frame, Present, ViewportSize};
 use winit::{
     application::ApplicationHandler,
-    dpi::LogicalSize,
     event::WindowEvent,
     event_loop::{ActiveEventLoop, EventLoop},
-    window::{Window, WindowId},
+    window::WindowId,
 };
 
-pub fn run(draw: impl FnMut(Frame<'_>)) -> Result<(), Box<dyn Error>> {
+use super::session::Session;
+
+pub(crate) fn run(draw: impl FnMut(Frame<'_>)) -> Result<(), Box<dyn Error>> {
     let mut app = Desktop {
         draw,
         session: None,
@@ -24,32 +24,6 @@ struct Desktop<Draw> {
     draw: Draw,
     session: Option<Session>,
     error: Option<Box<dyn Error>>,
-}
-
-struct Session {
-    window: Arc<Window>,
-    renderer: SurfaceRender,
-}
-
-impl Session {
-    fn open(event_loop: &ActiveEventLoop) -> Result<Self, Box<dyn Error>> {
-        let window = Arc::new(
-            event_loop.create_window(
-                Window::default_attributes()
-                    .with_title("MY World")
-                    .with_inner_size(LogicalSize::new(960.0, 600.0)),
-            )?,
-        );
-        let size = window.inner_size();
-        let renderer = block_on(SurfaceRender::new(
-            Arc::clone(&window),
-            ViewportSize {
-                width: size.width,
-                height: size.height,
-            },
-        ))?;
-        Ok(Self { window, renderer })
-    }
 }
 
 impl<Draw> ApplicationHandler for Desktop<Draw>

@@ -1,23 +1,7 @@
-//! Perspective projection from camera coordinates to viewport pixels.
-
 use std::f64::consts::PI;
 
+use super::{CameraPoint, ScreenPosition};
 use crate::ViewportSize;
-
-/// A position relative to the camera. +X points right, +Y up, and +Z forward.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct CameraPoint {
-    pub x: f64,
-    pub y: f64,
-    pub z: f64,
-}
-
-/// Subpixel coordinates measured right and down from the viewport's top-left.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ScreenPosition {
-    pub x: f64,
-    pub y: f64,
-}
 
 #[derive(Clone, Copy, Debug)]
 pub struct PerspectiveProjection {

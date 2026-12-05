@@ -2,13 +2,8 @@ use std::{error::Error, io};
 
 use wgpu::CurrentSurfaceTexture;
 
+use super::Present;
 use crate::{Frame, ViewportSize};
-
-pub enum Present {
-    Presented,
-    Retry,
-    Hidden,
-}
 
 pub struct SurfaceRender {
     surface: wgpu::Surface<'static>,
