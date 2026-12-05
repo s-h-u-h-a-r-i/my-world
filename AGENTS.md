@@ -1,50 +1,46 @@
-# Working with the maintainer
+# My World
 
-- Inspect the repository and worktree before proposing changes. Preserve the
-  maintainer's work.
-- Edit the checkout only when explicitly authorized for the current task.
-- When asked for code in chat, provide complete files with exact
-  project-relative paths. Show the proposed layout before presenting a
-  multi-file change.
-- Explain where each responsibility lives, what callers can use, and why the
-  dependencies point in that direction.
-- Check the proposed work against the next known requirements. Identify any
-  foreseeable rewrites or file moves before handing over code. Keep temporary
-  verification work in scratch copies.
-- Use Conventional Commits when asked to commit.
+My World is a first-person universe simulator built in C++ with Unreal Engine 5.
+The long-term goal is to travel between solar systems, walk on planets, and
+visit inhabited places. What players do on those worlds is an open design choice.
 
-## Project structure
+## Starting scope
 
-- Files and folders under the same parent must be siblings in responsibility.
-  Name the parent for the responsibility they share. Each child should belong
-  at that level of the hierarchy.
-- Use folders to group related responsibilities. Choose filenames that let
-  someone find a type, rule, or operation without opening the files.
-- Keep shared records together and specific kinds together. For example,
-  body IDs, inputs, and samples belong under `body/records/`, and stellar
-  definitions belong under `body/kinds/star/`.
-- Group reusable calculations by the physical responsibility they serve. For
-  example, motion and its integration belong under `physics/mechanics/`,
-  and thermal emission belongs under `physics/radiation/`.
-- Keep Cargo manifests, crate entry points, and module declarations in their
-  conventional locations. A `mod.rs` declares its group's modules and exports.
-- When proposing a new path, explain why it belongs alongside its siblings.
-  List any existing files that would have to move and any public imports
-  callers would have to change.
+The first experience is flying through space and seeing stars from the observer's
+position. Thrust changes velocity, a free observer coasts in the absence of a net
+force, and looking around is independent of travel direction. Stars emit light
+according to their properties and appear as points or resolved disks depending
+on apparent size. Work on the behavior currently requested. Bring in planet
+surfaces and civilization systems when they become part of an agreed milestone.
 
-## Test-first development
+## Engineering
 
-1. Write and run the automated test before writing the production behavior.
-2. Confirm and report why it fails.
-3. Implement the behavior and verify that the test passes.
-4. Refactor with the tests passing and rerun the relevant checks.
+- Write production behavior in C++. Use Unreal's existing systems for engine
+  responsibilities such as input, cameras, rendering, and asset editing.
+- Follow Unreal's naming and project conventions. Group related responsibilities
+  under descriptive folders. Introduce a module when it has a clear boundary
+  and explain the role of any new dependency.
+- Keep simulation rules callable with explicit inputs and time steps. Test those
+  rules without a viewport or a real-time clock. Connect them to Unreal's
+  ticking, input, and rendering where the game runs them.
+- Drive behavior from validated body and universe data. Apply the same rules to
+  any number of bodies. Keep editable parameters with the data that owns them.
+  Use explicit units and explain constants, conversions, and approximations.
+- Learn and measure within the C++ and Unreal implementation. Consider Rust
+  when there is a concrete limitation it would address. Describe the evidence,
+  expected benefit, and integration cost before proposing a change of language.
 
-Show the test code before the implementation in chat. Explain what the test
-checks and what happened when it ran. Keep public behavior tests in the owning
-crate's `tests/` directory and private unit tests beside their implementation.
+## Working with the maintainer
 
-## Verification
-
-Report what you actually verified and any assumptions or limits that affect
-the result. For physical calculations, cite primary or authoritative sources
-and test against independently known behavior.
+- Inspect the checkout and Git status before proposing changes. Preserve existing
+  edits and staging. Edit files or create commits only when asked. Use
+  Conventional Commits when asked to commit.
+- When asked for code in chat, show the layout before a multi-file change and
+  provide complete files with exact project-relative paths. Explain what each
+  piece owns, its public interface, and any foreseeable changes to callers.
+- For new behavior, write and run an automated test first. Record its expected
+  failure, implement the behavior, and rerun the test. Refactor with the tests
+  passing. If a check needs an Unreal build or editor session that is unavailable,
+  report that limit and what was actually verified.
+- For physical behavior, cite an authoritative source and compare against a
+  known result. Describe which parts of the model are gameplay or display choices.
