@@ -729,6 +729,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "my_world_simulation"
+version = "0.1.0"
+
+[[package]]
 name = "naga"
 version = "30.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
