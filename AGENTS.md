@@ -13,6 +13,25 @@
   verification work in scratch copies.
 - Use Conventional Commits when asked to commit.
 
+## Project structure
+
+- Files and folders under the same parent must be siblings in responsibility.
+  Name the parent for the responsibility they share. Each child should belong
+  at that level of the hierarchy.
+- Use folders to group related responsibilities. Choose filenames that let
+  someone find a type, rule, or operation without opening the files.
+- Keep shared records together and specific kinds together. For example,
+  body IDs, inputs, and samples belong under `body/records/`, and stellar
+  definitions belong under `body/kinds/star/`.
+- Group reusable calculations by the physical responsibility they serve. For
+  example, motion and its integration belong under `physics/mechanics/`,
+  and thermal emission belongs under `physics/radiation/`.
+- Keep Cargo manifests, crate entry points, and module declarations in their
+  conventional locations. A `mod.rs` declares its group's modules and exports.
+- When proposing a new path, explain why it belongs alongside its siblings.
+  List any existing files that would have to move and any public imports
+  callers would have to change.
+
 ## Test-first development
 
 1. Write and run the automated test before writing the production behavior.
