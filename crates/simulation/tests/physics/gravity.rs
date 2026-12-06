@@ -2,13 +2,7 @@ use glam::DVec3;
 use simulation::physics::gravity::{GravityError, acceleration_at};
 use world::celestial::SphericalBody;
 
-const EARTH_RADIUS_METRES: f64 = 6_371_000.0;
-const EARTH_GM: f64 = 3.986_004_355_07e14;
-const EARTH_MEAN_SURFACE_GRAVITY: f64 = 9.820;
-
-fn earth() -> SphericalBody {
-    SphericalBody::new(EARTH_RADIUS_METRES, EARTH_GM).unwrap()
-}
+use super::fixtures::earth::{EARTH_MEAN_SURFACE_GRAVITY, EARTH_RADIUS_METRES, earth};
 
 #[test]
 fn matches_earths_published_mean_surface_gravity() {
