@@ -15,6 +15,8 @@
 
 - Group files and folders by shared responsibility. Use names that make code easy
   to locate. Give each module a clear public interface and justify new dependencies.
+- Do not preserve an API for compatibility when all its callers are in this
+  repository. Update those callers in the same change.
 - Use established project and platform capabilities where they meet the need.
   Explain the concrete limitation and trade-offs before proposing a major tool,
   language, or architecture change.
