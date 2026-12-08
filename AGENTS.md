@@ -20,8 +20,27 @@
 - Use established project and platform capabilities where they meet the need.
   Explain the concrete limitation and trade-offs before proposing a major tool,
   language, or architecture change.
-- Keep simulation behavior testable with explicit inputs and time steps,
-  independently of a window or wall clock. Validate inputs at their boundary.
+- Keep core behavior testable through explicit inputs and observable outputs.
+  Supply time, randomness, and external state explicitly when they affect the
+  result. Validate inputs at their boundary.
+
+### Design and ownership
+
+- Design top-down. Before drafting a multi-file change, identify the concepts
+  involved, what each owns, and what each needs from the others. Show the
+  proposed file layout and responsibilities before the implementation.
+- Make entry points read in the language of the project. They should express
+  the operation being performed and delegate the implementation to the modules
+  that own it.
+- Give each rule, reusable definition, and meaningful setting one authoritative
+  home. Choose that home by what the information means and why it changes,
+  even when it currently has only one caller.
+- Name values whose purpose the reader would otherwise have to infer. Put the
+  exact values, units, and relevant assumptions at their point of definition.
+  Let callers select named definitions.
+- Separate rules, state, and presentation where they change for different
+  reasons. Give each module an interface that exposes what callers need and
+  keeps implementation details private.
 
 ## Verification
 
