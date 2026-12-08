@@ -2,6 +2,8 @@ use std::{error::Error, fmt};
 
 use glam::DVec3;
 
+use super::SweepContact;
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SphereSweep {
     radius_metres: f64,
@@ -30,16 +32,10 @@ impl SphereSweep {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct SphereContact {
-    pub fraction: f64,
-    pub normal_toward_first: DVec3,
-}
-
 pub fn first_sphere_contact(
     first: &SphereSweep,
     second: &SphereSweep,
-) -> Result<Option<SphereContact>, SphereSweepError> {
+) -> Result<Option<SweepContact>, SphereSweepError> {
     // Work with the relative position of the two sphere centres.  Their
     // surfaces touch when this vector has length first.radius + second.radius.
     let start_offset = first.start_centre_metres - second.start_centre_metres;
@@ -68,7 +64,7 @@ pub fn first_sphere_contact(
         return Err(SphereSweepError::InitiallyOverlapping);
     }
     if start_distance == combined_radius {
-        return Ok(Some(SphereContact {
+        return Ok(Some(SweepContact {
             fraction: 0.0,
             normal_toward_first: start_offset / start_distance,
         }));
@@ -117,7 +113,7 @@ pub fn first_sphere_contact(
         return Err(SphereSweepError::OutOfRange);
     }
 
-    Ok(Some(SphereContact {
+    Ok(Some(SweepContact {
         fraction: fraction.min(1.0),
         normal_toward_first: contact_offset / contact_distance,
     }))

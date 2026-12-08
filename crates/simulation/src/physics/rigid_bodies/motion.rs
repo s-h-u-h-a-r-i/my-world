@@ -1,4 +1,4 @@
-use std::{error::Error, fmt, time::Duration};
+use std::{error::Error, fmt};
 
 use glam::DVec3;
 
@@ -34,17 +34,20 @@ impl LinearMotion {
     pub fn advance_with_constant_acceleration(
         self,
         acceleration_metres_per_second_squared: DVec3,
-        elapsed: Duration,
+        elapsed_seconds: f64,
     ) -> Result<Self, MotionError> {
         if !acceleration_metres_per_second_squared.is_finite() {
             return Err(MotionError::NonFiniteInput);
         }
 
-        let seconds = elapsed.as_secs_f64();
-        let velocity_change = acceleration_metres_per_second_squared * seconds;
+        if !elapsed_seconds.is_finite() || elapsed_seconds < 0.0 {
+            return Err(MotionError::InvalidElapsedTime);
+        }
+
+        let velocity_change = acceleration_metres_per_second_squared * elapsed_seconds;
         let position_metres = self.position_metres
-            + self.velocity_metres_per_second * seconds
-            + velocity_change * (0.5 * seconds);
+            + self.velocity_metres_per_second * elapsed_seconds
+            + velocity_change * (0.5 * elapsed_seconds);
         let velocity_metres_per_second = self.velocity_metres_per_second + velocity_change;
 
         if !position_metres.is_finite() || !velocity_metres_per_second.is_finite() {
@@ -60,6 +63,7 @@ impl LinearMotion {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MotionError {
     NonFiniteInput,
+    InvalidElapsedTime,
     OutOfRange,
 }
 
@@ -67,6 +71,7 @@ impl fmt::Display for MotionError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
             Self::NonFiniteInput => "position, velocity, and acceleration must be finite",
+            Self::InvalidElapsedTime => "elapsed seconds must be finite and non-negative",
             Self::OutOfRange => "the motion step produced and unrepresentable state",
         })
     }

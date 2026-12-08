@@ -20,6 +20,10 @@ impl RigidBodyState {
         self.mass_kg
     }
 
+    pub(in crate::physics) fn with_motion(self, motion: LinearMotion) -> Self {
+        Self { motion, ..self }
+    }
+
     pub fn motion(&self) -> LinearMotion {
         self.motion
     }
