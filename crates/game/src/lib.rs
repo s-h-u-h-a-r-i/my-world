@@ -1,3 +1,5 @@
+pub mod rendering;
+
 use bevy::prelude::{App, DefaultPlugins};
 
 pub fn build_app() -> App {
