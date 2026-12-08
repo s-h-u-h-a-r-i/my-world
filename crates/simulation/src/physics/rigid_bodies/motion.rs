@@ -31,6 +31,7 @@ impl LinearMotion {
         self.velocity_metres_per_second
     }
 
+    /// Advances the state for an explicit interval in seconds with acceleration in m/s².
     pub fn advance_with_constant_acceleration(
         self,
         acceleration_metres_per_second_squared: DVec3,
@@ -72,7 +73,7 @@ impl fmt::Display for MotionError {
         formatter.write_str(match self {
             Self::NonFiniteInput => "position, velocity, and acceleration must be finite",
             Self::InvalidElapsedTime => "elapsed seconds must be finite and non-negative",
-            Self::OutOfRange => "the motion step produced and unrepresentable state",
+            Self::OutOfRange => "the motion step produced an unrepresentable state",
         })
     }
 }

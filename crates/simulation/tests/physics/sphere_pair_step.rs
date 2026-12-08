@@ -1,6 +1,6 @@
 use glam::DVec3;
 use simulation::physics::{
-    contact::{ImpactError, PairStepError, SphereSweepError, advance_sphere_pair},
+    contact::{PairStepError, Restitution, SphereSweepError, advance_sphere_pair},
     rigid_bodies::{LinearMotion, RigidBodyState},
 };
 
@@ -17,7 +17,15 @@ fn advances_to_impact_and_uses_the_new_velocities_for_the_rest_of_the_step() {
     let first = body(2.0, -3.0, 2.0);
     let second = body(2.0, 3.0, -2.0);
     let elapsed = 1.5;
-    let result = advance_sphere_pair(first, 1.0, second, 1.0, 1.0, elapsed).unwrap();
+    let result = advance_sphere_pair(
+        first,
+        1.0,
+        second,
+        1.0,
+        Restitution::PERFECTLY_ELASTIC,
+        elapsed,
+    )
+    .unwrap();
 
     let contact = result.contact.unwrap();
     assert!((contact.fraction * elapsed - 1.0).abs() < 1e-12);
@@ -50,7 +58,8 @@ fn advances_to_impact_and_uses_the_new_velocities_for_the_rest_of_the_step() {
 fn advances_the_full_step_when_there_is_no_contact() {
     let first = body(2.0, -3.0, -2.0);
     let second = body(2.0, 3.0, 2.0);
-    let result = advance_sphere_pair(first, 1.0, second, 1.0, 1.0, 1.0).unwrap();
+    let result =
+        advance_sphere_pair(first, 1.0, second, 1.0, Restitution::PERFECTLY_ELASTIC, 1.0).unwrap();
     assert_eq!(result.contact, None);
     assert_eq!(result.first, body(2.0, -5.0, -2.0));
     assert_eq!(result.second, body(2.0, 5.0, 2.0));
@@ -60,7 +69,15 @@ fn advances_the_full_step_when_there_is_no_contact() {
 fn preserves_fractional_nanosecond_contact_timing() {
     let first = body(2.0, -2e-9, 2.0);
     let second = body(2.0, 2e-9, -2.0);
-    let result = advance_sphere_pair(first, 1e-9, second, 1e-9, 1.0, 1e-9).unwrap();
+    let result = advance_sphere_pair(
+        first,
+        1e-9,
+        second,
+        1e-9,
+        Restitution::PERFECTLY_ELASTIC,
+        1e-9,
+    )
+    .unwrap();
 
     assert!((result.contact.unwrap().fraction - 0.5).abs() < 1e-12);
     assert!(
@@ -80,16 +97,19 @@ fn preserves_fractional_nanosecond_contact_timing() {
 }
 
 #[test]
-fn validates_the_pair_even_when_a_collision_is_impossible() {
+fn rejects_an_invalid_radius_even_when_the_bodies_are_separating() {
     let first = body(2.0, -3.0, -2.0);
     let second = body(2.0, 3.0, 2.0);
     let elapsed = 1.0;
     assert_eq!(
-        advance_sphere_pair(first, 1.0, second, 1.0, f64::NAN, elapsed),
-        Err(PairStepError::Impact(ImpactError::InvalidRestitution))
-    );
-    assert_eq!(
-        advance_sphere_pair(first, 1.0, second, 0.0, 1.0, elapsed),
+        advance_sphere_pair(
+            first,
+            1.0,
+            second,
+            0.0,
+            Restitution::PERFECTLY_ELASTIC,
+            elapsed
+        ),
         Err(PairStepError::Sweep(SphereSweepError::InvalidRadius))
     );
 }
@@ -101,7 +121,15 @@ fn fixed_steps_can_continue_through_the_collision() {
     let step = 0.01;
     let mut impacts = 0;
     for _ in 0..150 {
-        let result = advance_sphere_pair(first, 1.0, second, 1.0, 1.0, step).unwrap();
+        let result = advance_sphere_pair(
+            first,
+            1.0,
+            second,
+            1.0,
+            Restitution::PERFECTLY_ELASTIC,
+            step,
+        )
+        .unwrap();
         if result.first.motion().velocity_metres_per_second()
             != first.motion().velocity_metres_per_second()
         {

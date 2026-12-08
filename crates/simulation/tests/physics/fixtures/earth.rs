@@ -1,3 +1,7 @@
+//! NASA's Earth Fact Sheet supplies the mean radius and gravity. JPL DE440 supplies GM.
+//! <https://nssdc.gsfc.nasa.gov/planetary/factsheet/earthfact.html>
+//! <https://ssd.jpl.nasa.gov/astro_par.html>
+
 use world::celestial::SphericalBody;
 
 pub const EARTH_RADIUS_METRES: f64 = 6_371_000.0;

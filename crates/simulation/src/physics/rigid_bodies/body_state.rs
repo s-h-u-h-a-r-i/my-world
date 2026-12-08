@@ -39,3 +39,18 @@ impl fmt::Display for InvalidMass {
 }
 
 impl Error for InvalidMass {}
+
+#[cfg(test)]
+mod tests {
+    use glam::DVec3;
+
+    use super::{InvalidMass, LinearMotion, RigidBodyState};
+
+    #[test]
+    fn rejects_invalid_body_mass() {
+        let motion = LinearMotion::new(DVec3::ZERO, DVec3::ZERO).unwrap();
+        for mass in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+            assert_eq!(RigidBodyState::new(mass, motion), Err(InvalidMass));
+        }
+    }
+}

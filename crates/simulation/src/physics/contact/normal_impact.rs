@@ -2,7 +2,8 @@ use std::{error::Error, fmt};
 
 use glam::DVec3;
 
-use crate::physics::rigid_bodies::RigidBodyState;
+use super::Restitution;
+use crate::physics::{rigid_bodies::RigidBodyState, vector::euclidean_length};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ImpactResponse {
@@ -11,23 +12,19 @@ pub struct ImpactResponse {
     pub second_velocity_metres_per_second: DVec3,
 }
 
+/// Resolves one instantaneous, frictionless impact through the centres of mass.
+/// The normal points from the second body toward the first.
+/// See [MIT's notes on impact](https://ocw.mit.edu/courses/16-07-dynamics-fall-2009/a867999737497c79fd8ffe97641c503f_MIT16_07F09_Lec09.pdf).
 pub fn resolve_normal_impact(
     first: &RigidBodyState,
     second: &RigidBodyState,
     normal_toward_first: DVec3,
-    restitution: f64,
+    restitution: Restitution,
 ) -> Result<ImpactResponse, ImpactError> {
-    let normal_length = normal_toward_first
-        .x
-        .hypot(normal_toward_first.y)
-        .hypot(normal_toward_first.z);
+    let normal_length = euclidean_length(normal_toward_first);
     if !normal_length.is_finite() || normal_length == 0.0 {
         return Err(ImpactError::InvalidNormal);
     }
-    if !(0.0..=1.0).contains(&restitution) {
-        return Err(ImpactError::InvalidRestitution);
-    }
-
     let normal = normal_toward_first / normal_length;
     let first_velocity = first.motion().velocity_metres_per_second();
     let second_velocity = second.motion().velocity_metres_per_second();
@@ -41,7 +38,8 @@ pub fn resolve_normal_impact(
     let lighter_mass = first_mass.min(second_mass);
     let heavier_mass = first_mass.max(second_mass);
     let reduced_mass = lighter_mass / (1.0 + lighter_mass / heavier_mass);
-    let impulse_magnitude = (reduced_mass * closing_speed.max(0.0)) * (1.0 + restitution);
+    let impulse_magnitude =
+        (reduced_mass * closing_speed.max(0.0)) * (1.0 + restitution.coefficient());
     let impulse = normal * impulse_magnitude;
     let first_after = first_velocity + impulse / first_mass;
     let second_after = second_velocity - impulse / second_mass;
@@ -60,7 +58,6 @@ pub fn resolve_normal_impact(
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ImpactError {
     InvalidNormal,
-    InvalidRestitution,
     OutOfRange,
 }
 
@@ -68,7 +65,6 @@ impl fmt::Display for ImpactError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
             Self::InvalidNormal => "contact normal must be finite and nonzero",
-            Self::InvalidRestitution => "restitution must be between zero and one",
             Self::OutOfRange => "the impact exceeds the numeric range",
         })
     }

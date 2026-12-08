@@ -3,7 +3,7 @@ use std::{error::Error, fmt};
 use glam::DVec3;
 
 use super::{
-    ImpactError, SphereSweep, SphereSweepError, SweepContact, first_sphere_contact,
+    ImpactError, Restitution, SphereSweep, SphereSweepError, SweepContact, first_sphere_contact,
     resolve_normal_impact,
 };
 use crate::physics::rigid_bodies::{LinearMotion, MotionError, RigidBodyState};
@@ -15,18 +15,15 @@ pub struct PairStep {
     pub contact: Option<SweepContact>,
 }
 
+/// Advances two spheres through a force-free step with at most one normal impact.
 pub fn advance_sphere_pair(
     first: RigidBodyState,
     first_radius_metres: f64,
     second: RigidBodyState,
     second_radius_metres: f64,
-    restitution: f64,
+    restitution: Restitution,
     elapsed_seconds: f64,
 ) -> Result<PairStep, PairStepError> {
-    if !(0.0..=1.0).contains(&restitution) {
-        return Err(ImpactError::InvalidRestitution.into());
-    }
-
     let first_end = first
         .motion()
         .advance_with_constant_acceleration(DVec3::ZERO, elapsed_seconds)?;

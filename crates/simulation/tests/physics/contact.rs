@@ -1,7 +1,7 @@
 use glam::DVec3;
 use simulation::physics::{
-    contact::{ImpactError, resolve_normal_impact},
-    rigid_bodies::{InvalidMass, LinearMotion, RigidBodyState},
+    contact::{ImpactError, Restitution, resolve_normal_impact},
+    rigid_bodies::{LinearMotion, RigidBodyState},
 };
 
 fn body(mass_kg: f64, velocity: DVec3) -> RigidBodyState {
@@ -17,9 +17,9 @@ fn impact_conserves_momentum_and_matches_restitution() {
     let second = body(1.0, second_initial);
 
     for (restitution, first_speed, second_speed, impulse) in [
-        (0.0, 1.0, 1.0, 2.0),
-        (0.5, 0.5, 2.0, 3.0),
-        (1.0, 0.0, 3.0, 4.0),
+        (Restitution::NO_NORMAL_REBOUND, 1.0, 1.0, 2.0),
+        (Restitution::new(0.5).unwrap(), 0.5, 2.0, 3.0),
+        (Restitution::PERFECTLY_ELASTIC, 0.0, 3.0, 4.0),
     ] {
         let response = resolve_normal_impact(&first, &second, -DVec3::X, restitution).unwrap();
 
@@ -48,7 +48,8 @@ fn impact_conserves_momentum_and_matches_restitution() {
 fn separating_bodies_keep_their_velocities() {
     let first = body(2.0, -DVec3::X);
     let second = body(1.0, DVec3::X);
-    let response = resolve_normal_impact(&first, &second, -DVec3::X, 1.0).unwrap();
+    let response =
+        resolve_normal_impact(&first, &second, -DVec3::X, Restitution::PERFECTLY_ELASTIC).unwrap();
 
     assert_eq!(response.impulse_on_first_newton_seconds, DVec3::ZERO);
     assert_eq!(response.first_velocity_metres_per_second, -DVec3::X);
@@ -59,7 +60,8 @@ fn separating_bodies_keep_their_velocities() {
 fn frictionless_contact_preserves_tangential_velocity() {
     let first = body(2.0, DVec3::new(2.0, 4.0, 0.0));
     let second = body(1.0, DVec3::new(-1.0, 0.0, 3.0));
-    let response = resolve_normal_impact(&first, &second, -DVec3::X * 2.0, 0.5).unwrap();
+    let restitution = Restitution::new(0.5).unwrap();
+    let response = resolve_normal_impact(&first, &second, -DVec3::X * 2.0, restitution).unwrap();
 
     assert_eq!(
         response.first_velocity_metres_per_second,
@@ -72,28 +74,14 @@ fn frictionless_contact_preserves_tangential_velocity() {
 }
 
 #[test]
-fn rejects_invalid_body_mass() {
-    let motion = LinearMotion::new(DVec3::ZERO, DVec3::ZERO).unwrap();
-    for mass in [0.0, -1.0, f64::NAN, f64::INFINITY] {
-        assert_eq!(RigidBodyState::new(mass, motion), Err(InvalidMass));
-    }
-}
-
-#[test]
-fn rejects_invalid_contact_inputs() {
+fn rejects_invalid_contact_normals() {
     let first = body(2.0, DVec3::X);
     let second = body(1.0, -DVec3::X);
 
     for normal in [DVec3::ZERO, DVec3::splat(f64::NAN)] {
         assert_eq!(
-            resolve_normal_impact(&first, &second, normal, 1.0),
+            resolve_normal_impact(&first, &second, normal, Restitution::PERFECTLY_ELASTIC),
             Err(ImpactError::InvalidNormal)
-        );
-    }
-    for restitution in [-0.1, 1.1, f64::NAN] {
-        assert_eq!(
-            resolve_normal_impact(&first, &second, -DVec3::X, restitution),
-            Err(ImpactError::InvalidRestitution)
         );
     }
 }

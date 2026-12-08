@@ -3,6 +3,7 @@ use std::{error::Error, fmt};
 use glam::DVec3;
 
 use super::SweepContact;
+use crate::physics::vector::euclidean_length;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SphereSweep {
@@ -32,6 +33,7 @@ impl SphereSweep {
     }
 }
 
+/// Finds the first touch between two spheres moving in straight lines during the step.
 pub fn first_sphere_contact(
     first: &SphereSweep,
     second: &SphereSweep,
@@ -46,8 +48,7 @@ pub fn first_sphere_contact(
         return Err(SphereSweepError::OutOfRange);
     }
 
-    // Scale the complete geometry before taking lengths or squares.  This
-    // avoids overflow and underflow while preserving the result.
+    // Scale the relative geometry to keep the intersection arithmetic bounded.
     let scale = combined_radius
         .max(start_offset.abs().max_element())
         .max(end_offset.abs().max_element());
@@ -59,7 +60,7 @@ pub fn first_sphere_contact(
         return Err(SphereSweepError::OutOfRange);
     }
 
-    let start_distance = robust_length(start_offset);
+    let start_distance = euclidean_length(start_offset);
     if start_distance < combined_radius {
         return Err(SphereSweepError::InitiallyOverlapping);
     }
@@ -71,7 +72,7 @@ pub fn first_sphere_contact(
     }
 
     let travel_offset = end_offset - start_offset;
-    let travel_distance = robust_length(travel_offset);
+    let travel_distance = euclidean_length(travel_offset);
     if travel_distance == 0.0 {
         return Ok(None);
     }
@@ -85,10 +86,9 @@ pub fn first_sphere_contact(
         return Ok(None);
     }
 
-    // The cross product gives the perpendicular vector from the ray to the
-    // origin.  Its length is the ray's closest miss distance.
-    let perpendicular = start_offset.cross(travel_direction);
-    let miss_distance = robust_length(perpendicular);
+    // The cross product's magnitude gives the shortest distance to the line.
+    let cross = start_offset.cross(travel_direction);
+    let miss_distance = euclidean_length(cross);
     if miss_distance > combined_radius {
         return Ok(None);
     }
@@ -101,14 +101,14 @@ pub fn first_sphere_contact(
         * ((start_distance + combined_radius) / (closest_distance_along_path + half_chord));
     let fraction = entry_distance / travel_distance;
 
-    if fraction > 1.0 && robust_length(end_offset) > combined_radius {
+    if fraction > 1.0 && euclidean_length(end_offset) > combined_radius {
         return Ok(None);
     }
 
     // Recover the contact normal from the contact-centre offset.  This vector
     // points from the second sphere toward the first sphere.
-    let contact_offset = travel_direction.cross(perpendicular) - travel_direction * half_chord;
-    let contact_distance = robust_length(contact_offset);
+    let contact_offset = travel_direction.cross(cross) - travel_direction * half_chord;
+    let contact_distance = euclidean_length(contact_offset);
     if contact_distance == 0.0 {
         return Err(SphereSweepError::OutOfRange);
     }
@@ -117,10 +117,6 @@ pub fn first_sphere_contact(
         fraction: fraction.min(1.0),
         normal_toward_first: contact_offset / contact_distance,
     }))
-}
-
-fn robust_length(vector: DVec3) -> f64 {
-    vector.x.hypot(vector.y).hypot(vector.z)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
