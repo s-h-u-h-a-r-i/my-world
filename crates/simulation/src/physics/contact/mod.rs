@@ -1,11 +1,13 @@
-mod normal_impact;
-mod restitution;
-mod sphere_pair_step;
-mod sphere_sweep;
-mod sweep_contact;
+mod collider;
+mod detection;
+mod geometry;
+mod pair_step;
+mod response;
 
-pub use normal_impact::{ImpactError, ImpactResponse, resolve_normal_impact};
-pub use restitution::{InvalidRestitution, Restitution};
-pub use sphere_pair_step::{PairStep, PairStepError, advance_sphere_pair};
-pub use sphere_sweep::{SphereSweep, SphereSweepError, first_sphere_contact};
-pub use sweep_contact::SweepContact;
+pub use collider::{Collider, InvalidColliderPose};
+pub use detection::{ColliderSweep, SweepContact, SweepError, first_contact};
+pub use geometry::{ConvexGeometry, InvalidGeometry};
+pub use pair_step::{PairStep, PairStepError, advance_pair};
+pub use response::{
+    ImpactError, ImpactResponse, InvalidRestitution, Restitution, resolve_normal_impact,
+};

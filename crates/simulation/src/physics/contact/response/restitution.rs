@@ -1,6 +1,6 @@
 use std::{error::Error, fmt};
 
-/// A passive impact's ratio of normal separation speed to normal approach speed.
+/// A passive impact's dimensionless ratio of normal separation speed to normal approach speed.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Restitution(f64);
 

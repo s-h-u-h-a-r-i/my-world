@@ -12,7 +12,7 @@ pub struct ImpactResponse {
     pub second_velocity_metres_per_second: DVec3,
 }
 
-/// Resolves one instantaneous, frictionless impact through the centres of mass.
+/// Resolves one instantaneous, frictionless impact in a translation-only model.
 /// The normal points from the second body toward the first.
 /// See [MIT's notes on impact](https://ocw.mit.edu/courses/16-07-dynamics-fall-2009/a867999737497c79fd8ffe97641c503f_MIT16_07F09_Lec09.pdf).
 pub fn resolve_normal_impact(

@@ -3,7 +3,7 @@ use std::{error::Error, fmt};
 use glam::DVec3;
 
 use super::{
-    ImpactError, Restitution, SphereSweep, SphereSweepError, SweepContact, first_sphere_contact,
+    Collider, ColliderSweep, ImpactError, Restitution, SweepContact, SweepError, first_contact,
     resolve_normal_impact,
 };
 use crate::physics::rigid_bodies::{LinearMotion, MotionError, RigidBodyState};
@@ -15,12 +15,13 @@ pub struct PairStep {
     pub contact: Option<SweepContact>,
 }
 
-/// Advances two spheres through a force-free step with at most one normal impact.
-pub fn advance_sphere_pair(
+/// Advances two translating bodies for an interval in seconds with at most one
+/// normal impact. Motion between impacts is force-free.
+pub fn advance_pair(
     first: RigidBodyState,
-    first_radius_metres: f64,
+    first_collider: &Collider,
     second: RigidBodyState,
-    second_radius_metres: f64,
+    second_collider: &Collider,
     restitution: Restitution,
     elapsed_seconds: f64,
 ) -> Result<PairStep, PairStepError> {
@@ -30,17 +31,17 @@ pub fn advance_sphere_pair(
     let second_end = second
         .motion()
         .advance_with_constant_acceleration(DVec3::ZERO, elapsed_seconds)?;
-    let first_sweep = SphereSweep::new(
-        first_radius_metres,
+    let first_sweep = ColliderSweep::new(
+        first_collider,
         first.motion().position_metres(),
         first_end.position_metres(),
     )?;
-    let second_sweep = SphereSweep::new(
-        second_radius_metres,
+    let second_sweep = ColliderSweep::new(
+        second_collider,
         second.motion().position_metres(),
         second_end.position_metres(),
     )?;
-    let Some(contact) = first_sphere_contact(&first_sweep, &second_sweep)? else {
+    let Some(contact) = first_contact(&first_sweep, &second_sweep)? else {
         return Ok(PairStep {
             first: first.with_motion(first_end),
             second: second.with_motion(second_end),
@@ -95,7 +96,7 @@ fn advance_after_impact(
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PairStepError {
     Motion(MotionError),
-    Sweep(SphereSweepError),
+    Sweep(SweepError),
     Impact(ImpactError),
 }
 
@@ -125,8 +126,8 @@ impl From<MotionError> for PairStepError {
     }
 }
 
-impl From<SphereSweepError> for PairStepError {
-    fn from(error: SphereSweepError) -> Self {
+impl From<SweepError> for PairStepError {
+    fn from(error: SweepError) -> Self {
         Self::Sweep(error)
     }
 }

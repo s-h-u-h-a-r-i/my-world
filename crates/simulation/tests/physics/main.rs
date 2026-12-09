@@ -1,6 +1,6 @@
 mod contact;
+mod contact_detection;
+mod contact_pair_step;
 mod fixtures;
 mod gravity;
 mod motion;
-mod sphere_pair_step;
-mod sphere_sweep;

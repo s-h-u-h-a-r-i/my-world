@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use bevy::{math::DVec3, prelude::Resource};
 use simulation::physics::{
-    contact::{PairStepError, Restitution, advance_sphere_pair},
+    contact::{Collider, ConvexGeometry, PairStepError, Restitution, advance_pair},
     rigid_bodies::{LinearMotion, RigidBodyState},
 };
 
@@ -19,6 +19,7 @@ const RESTITUTION: Restitution = Restitution::PERFECTLY_ELASTIC;
 #[derive(Resource)]
 pub(super) struct CollisionExperiment {
     bodies: [RigidBodyState; 2],
+    collider: Collider,
     completed_steps: usize,
 }
 
@@ -31,6 +32,9 @@ impl Default for CollisionExperiment {
                 sphere_body(-offset, velocity),
                 sphere_body(offset, -velocity),
             ],
+            collider: Collider::new(
+                ConvexGeometry::sphere(SPHERE_RADIUS_METRES).expect("valid scenario radius"),
+            ),
             completed_steps: 0,
         }
     }
@@ -51,16 +55,17 @@ impl CollisionExperiment {
         }
 
         let [first, second] = self.bodies;
-        let result = advance_sphere_pair(
+        let result = advance_pair(
             first,
-            SPHERE_RADIUS_METRES,
+            &self.collider,
             second,
-            SPHERE_RADIUS_METRES,
+            &self.collider,
             RESTITUTION,
             elapsed_seconds,
         )?;
         Ok(Some(Self {
             bodies: [result.first, result.second],
+            collider: self.collider,
             completed_steps: self.completed_steps + 1,
         }))
     }

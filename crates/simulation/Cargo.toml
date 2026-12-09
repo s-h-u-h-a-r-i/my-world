@@ -5,4 +5,5 @@ edition = "2024"
 
 [dependencies]
 glam = "0.33.12"
+parry3d-f64 = { version = "0.31.1", default-features = false, features = ["required-features", "std", "alloc"] }
 world = { path = "../world" }
