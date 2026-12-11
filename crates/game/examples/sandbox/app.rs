@@ -1,7 +1,7 @@
 use bevy::prelude::*;
 use my_world::rendering::palette;
 
-const REPLAY_SHORTCUT: (KeyCode, &str) = (KeyCode::KeyR, "R");
+pub(super) const REPLAY_SHORTCUT: (KeyCode, &str) = (KeyCode::KeyR, "R");
 
 pub(super) fn run_scenario(name: &str, scenario: impl Plugin) {
     let (_, key_label) = REPLAY_SHORTCUT;

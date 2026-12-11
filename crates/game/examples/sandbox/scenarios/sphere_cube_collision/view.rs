@@ -1,19 +1,22 @@
 use bevy::prelude::*;
 use my_world::rendering::{palette, spawn_mesh};
 
-use super::experiment::{Body, CUBE_HALF_EXTENT_METRES, Experiment, SPHERE_RADIUS_METRES};
+use super::super::{
+    playback::Playback,
+    preview::{BodyView, Stage},
+};
+use super::experiment::{CUBE, CUBE_HALF_EXTENT_METRES, SPHERE, SPHERE_RADIUS_METRES};
 
-const CAMERA_POSITION_METRES: Vec3 = Vec3::new(0.0, 3.5, 11.0);
-const LIGHT_POSITION_METRES: Vec3 = Vec3::new(-3.0, 5.0, 5.0);
-const LIGHT_INTENSITY_LUMENS: f32 = 1_400_000.0;
-const LIGHT_RANGE_METRES: f32 = 25.0;
-
-#[derive(Component)]
-pub(super) struct BodyView(pub(super) Body);
+const STAGE: Stage = Stage {
+    camera_position_metres: Vec3::new(0.0, 3.5, 11.0),
+    light_position_metres: Vec3::new(-3.0, 5.0, 5.0),
+    light_intensity_lumens: 1_400_000.0,
+    light_range_metres: 25.0,
+};
 
 pub(super) fn spawn(
     mut commands: Commands,
-    experiment: Res<Experiment>,
+    playback: Res<Playback>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
@@ -23,9 +26,9 @@ pub(super) fn spawn(
         &mut materials,
         Sphere::new(SPHERE_RADIUS_METRES as f32),
         StandardMaterial::from(palette::CYAN),
-        Transform::from_translation(experiment.position_metres(Body::Sphere).as_vec3()),
+        Transform::from_translation(playback.position_metres(SPHERE).as_vec3()),
     );
-    commands.entity(sphere).insert(BodyView(Body::Sphere));
+    commands.entity(sphere).insert(BodyView(SPHERE));
 
     let cube_edge_metres = 2.0 * CUBE_HALF_EXTENT_METRES as f32;
     let cube = spawn_mesh(
@@ -34,30 +37,9 @@ pub(super) fn spawn(
         &mut materials,
         Cuboid::from_size(Vec3::splat(cube_edge_metres)),
         StandardMaterial::from(palette::ORANGE),
-        Transform::from_translation(experiment.position_metres(Body::Cube).as_vec3()),
+        Transform::from_translation(playback.position_metres(CUBE).as_vec3()),
     );
-    commands.entity(cube).insert(BodyView(Body::Cube));
+    commands.entity(cube).insert(BodyView(CUBE));
 
-    commands.spawn((
-        Camera3d::default(),
-        Transform::from_translation(CAMERA_POSITION_METRES).looking_at(Vec3::ZERO, Vec3::Y),
-    ));
-    commands.spawn((
-        PointLight {
-            intensity: LIGHT_INTENSITY_LUMENS,
-            range: LIGHT_RANGE_METRES,
-            ..default()
-        },
-        Transform::from_translation(LIGHT_POSITION_METRES),
-    ));
-}
-
-pub(super) fn sync(experiment: Res<Experiment>, mut views: Query<(&BodyView, &mut Transform)>) {
-    if !experiment.is_changed() {
-        return;
-    }
-
-    for (view, mut transform) in &mut views {
-        transform.translation = experiment.position_metres(view.0).as_vec3();
-    }
+    STAGE.spawn(&mut commands);
 }
