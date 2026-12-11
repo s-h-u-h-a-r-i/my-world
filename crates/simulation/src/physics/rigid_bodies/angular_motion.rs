@@ -1,13 +1,14 @@
 use std::{error::Error, fmt};
 
-use glam::{DQuat, DVec3};
+use glam::DVec3;
 
 use super::PrincipalInertia;
+use crate::physics::Orientation;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct AngularMotion {
     inertia: PrincipalInertia,
-    orientation: DQuat,
+    orientation: Orientation,
     angular_momentum: DVec3,
 }
 
@@ -16,21 +17,18 @@ impl AngularMotion {
     /// Angular momentum is a world-space vector in kg·m²/s.
     pub fn new(
         inertia: PrincipalInertia,
-        orientation: DQuat,
+        orientation: Orientation,
         angular_momentum_kg_metres_squared_per_second: DVec3,
     ) -> Result<Self, AngularMotionError> {
-        if !orientation.is_normalized() {
-            return Err(AngularMotionError::InvalidOrientation);
-        }
         Self {
             inertia,
-            orientation: orientation.normalize(),
+            orientation,
             angular_momentum: DVec3::ZERO,
         }
         .with_angular_momentum(angular_momentum_kg_metres_squared_per_second)
     }
 
-    pub fn orientation(&self) -> DQuat {
+    pub fn orientation(&self) -> Orientation {
         self.orientation
     }
 
@@ -41,8 +39,9 @@ impl AngularMotion {
     /// Converts momentum to velocity using the principal moments in body space.
     /// Returns the world-space angular velocity in rad/s.
     pub fn angular_velocity_radians_per_second(&self) -> DVec3 {
-        let principal_axis_momentum = self.orientation.conjugate() * self.angular_momentum;
-        self.orientation * self.inertia.angular_velocity(principal_axis_momentum)
+        let rotation = self.orientation.quaternion();
+        let principal_axis_momentum = rotation.conjugate() * self.angular_momentum;
+        rotation * self.inertia.angular_velocity(principal_axis_momentum)
     }
 
     pub(super) fn with_angular_momentum(
@@ -65,7 +64,6 @@ impl AngularMotion {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AngularMotionError {
-    InvalidOrientation,
     NonFiniteMomentum,
     OutOfRange,
 }
@@ -73,7 +71,6 @@ pub enum AngularMotionError {
 impl fmt::Display for AngularMotionError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
-            Self::InvalidOrientation => "body orientation must be a unit quaternion",
             Self::NonFiniteMomentum => "angular momentum must be finite",
             Self::OutOfRange => "angular velocity is out of range",
         })

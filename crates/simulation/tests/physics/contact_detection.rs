@@ -1,13 +1,14 @@
 use std::f64::consts::FRAC_PI_4;
 
 use glam::{DQuat, DVec3};
-use simulation::physics::contact::{
-    Collider, ColliderSweep, ConvexGeometry, InvalidGeometry, SweepError, first_contact,
+use simulation::physics::{
+    Orientation,
+    contact::{
+        Collider, ColliderSweep, ConvexGeometry, InvalidGeometry, SweepError, first_contact,
+    },
 };
 
-fn sphere(radius_metres: f64) -> Collider {
-    Collider::new(ConvexGeometry::sphere(radius_metres).unwrap())
-}
+use super::fixtures::sphere;
 
 fn sweep(collider: &Collider, start: DVec3, end: DVec3) -> ColliderSweep<'_> {
     ColliderSweep::new(collider, start, end).unwrap()
@@ -21,8 +22,8 @@ fn detects_first_contact_even_when_both_endpoints_are_clear() {
     let second = sweep(&second_collider, DVec3::ZERO, DVec3::ZERO);
     let contact = first_contact(&first, &second).unwrap().unwrap();
 
-    assert!((contact.fraction - 0.2).abs() < 1e-12);
-    assert!(contact.normal_toward_first.abs_diff_eq(DVec3::X, 1e-12));
+    assert!((contact.fraction() - 0.2).abs() < 1e-12);
+    assert!(contact.normal().toward_first().abs_diff_eq(DVec3::X, 1e-12));
 }
 
 #[test]
@@ -33,8 +34,13 @@ fn detects_contact_when_both_spheres_move() {
     let second = sweep(&second_collider, DVec3::X * 4.0, DVec3::ZERO);
     let contact = first_contact(&first, &second).unwrap().unwrap();
 
-    assert!((contact.fraction - 0.75).abs() < 1e-12);
-    assert!(contact.normal_toward_first.abs_diff_eq(-DVec3::X, 1e-12));
+    assert!((contact.fraction() - 0.75).abs() < 1e-12);
+    assert!(
+        contact
+            .normal()
+            .toward_first()
+            .abs_diff_eq(-DVec3::X, 1e-12)
+    );
 }
 
 #[test]
@@ -49,8 +55,8 @@ fn detects_grazing_contact() {
     let second = sweep(&second_collider, DVec3::ZERO, DVec3::ZERO);
     let contact = first_contact(&first, &second).unwrap().unwrap();
 
-    assert!((contact.fraction - 0.5).abs() < 1e-12);
-    assert!(contact.normal_toward_first.abs_diff_eq(DVec3::Y, 1e-12));
+    assert!((contact.fraction() - 0.5).abs() < 1e-12);
+    assert!(contact.normal().toward_first().abs_diff_eq(DVec3::Y, 1e-12));
 }
 
 #[test]
@@ -61,8 +67,8 @@ fn detects_contact_at_the_end_of_the_step() {
     let second = sweep(&second_collider, DVec3::ZERO, DVec3::ZERO);
     let contact = first_contact(&first, &second).unwrap().unwrap();
 
-    assert_eq!(contact.fraction, 1.0);
-    assert_eq!(contact.normal_toward_first, DVec3::X);
+    assert_eq!(contact.fraction(), 1.0);
+    assert_eq!(contact.normal().toward_first(), DVec3::X);
 }
 
 #[test]
@@ -90,8 +96,8 @@ fn distinguishes_existing_touch_from_initial_overlap() {
     let overlapping = sweep(&collider, DVec3::X, DVec3::X * 3.0);
     let contact = first_contact(&touching, &second).unwrap().unwrap();
 
-    assert_eq!(contact.fraction, 0.0);
-    assert_eq!(contact.normal_toward_first, DVec3::X);
+    assert_eq!(contact.fraction(), 0.0);
+    assert_eq!(contact.normal().toward_first(), DVec3::X);
     assert_eq!(
         first_contact(&overlapping, &second),
         Err(SweepError::InitiallyOverlapping)
@@ -120,10 +126,11 @@ fn detects_an_oblique_touch_at_the_step_boundary() {
     let second = sweep(&second_collider, DVec3::ZERO, DVec3::ZERO);
     let contact = first_contact(&first, &second).unwrap().unwrap();
 
-    assert!((contact.fraction - 1.0).abs() < 1e-12);
+    assert!((contact.fraction() - 1.0).abs() < 1e-12);
     assert!(
         contact
-            .normal_toward_first
+            .normal()
+            .toward_first()
             .abs_diff_eq(DVec3::new(0.6, 0.8, 0.0), 1e-12)
     );
 }
@@ -134,7 +141,7 @@ fn uses_the_fixed_collider_pose_and_reports_the_normal_in_world_space() {
     let face_normal = orientation * DVec3::X;
     let sphere = sphere(1.0);
     let cuboid = Collider::new(ConvexGeometry::cuboid(DVec3::new(2.0, 1.0, 1.0)).unwrap())
-        .with_local_pose(face_normal * 2.0, orientation)
+        .with_local_pose(face_normal * 2.0, Orientation::new(orientation).unwrap())
         .unwrap();
     let moving = sweep(&sphere, face_normal * 7.0, face_normal);
     let stationary = sweep(&cuboid, DVec3::ZERO, DVec3::ZERO);
@@ -146,20 +153,23 @@ fn uses_the_fixed_collider_pose_and_reports_the_normal_in_world_space() {
     let hit = first_contact(&moving, &stationary).unwrap().unwrap();
     let reversed = first_contact(&stationary, &moving).unwrap().unwrap();
     assert!(
-        (hit.fraction - expected_fraction).abs() < tolerance,
+        (hit.fraction() - expected_fraction).abs() < tolerance,
         "{hit:?}"
     );
     assert!(
-        (reversed.fraction - expected_fraction).abs() < tolerance,
+        (reversed.fraction() - expected_fraction).abs() < tolerance,
         "{reversed:?}"
     );
     assert!(
-        hit.normal_toward_first.abs_diff_eq(face_normal, tolerance),
+        hit.normal()
+            .toward_first()
+            .abs_diff_eq(face_normal, tolerance),
         "{hit:?}"
     );
     assert!(
         reversed
-            .normal_toward_first
+            .normal()
+            .toward_first()
             .abs_diff_eq(-face_normal, tolerance),
         "{reversed:?}"
     );

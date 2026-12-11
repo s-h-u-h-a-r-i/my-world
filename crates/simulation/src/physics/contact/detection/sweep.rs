@@ -50,12 +50,12 @@ pub fn first_contact(
 ) -> Result<Option<SweepContact>, SweepError> {
     let scale = first
         .collider
-        .geometry
+        .geometry()
         .scale_metres()
-        .max(second.collider.geometry.scale_metres());
+        .max(second.collider.geometry().scale_metres());
     let relative_start_metres = first.start_position_metres - second.start_position_metres;
     let relative_end_metres = first.end_position_metres - second.end_position_metres;
-    let collider_offset_metres = first.collider.offset_metres - second.collider.offset_metres;
+    let collider_offset_metres = first.collider.offset_metres() - second.collider.offset_metres();
     let start = (relative_start_metres + collider_offset_metres) / scale;
     let end = (relative_end_metres + collider_offset_metres) / scale;
     let travel = (relative_end_metres - relative_start_metres) / scale;
@@ -67,15 +67,15 @@ pub fn first_contact(
     }
 
     // Keep the second shape stationary in a frame with world-aligned axes.
-    let first_pose = Pose::from_parts(start, first.collider.orientation);
-    let second_pose = Pose::from_parts(DVec3::ZERO, second.collider.orientation);
+    let first_pose = Pose::from_parts(start, first.collider.orientation().quaternion());
+    let second_pose = Pose::from_parts(DVec3::ZERO, second.collider.orientation().quaternion());
     first
         .collider
-        .geometry
+        .geometry()
         .with_scaled_shape(scale, |first_shape| {
             second
                 .collider
-                .geometry
+                .geometry()
                 .with_scaled_shape(scale, |second_shape| {
                     sweep_shapes(first_pose, travel, first_shape, second_pose, second_shape)
                 })
@@ -151,14 +151,7 @@ fn boundary_contact(
 }
 
 fn sweep_contact(fraction: f64, normal: DVec3) -> Result<SweepContact, SweepError> {
-    let normal_toward_first = normal.try_normalize().ok_or(SweepError::DidNotConverge)?;
-    if !(0.0..=1.0).contains(&fraction) {
-        return Err(SweepError::DidNotConverge);
-    }
-    Ok(SweepContact {
-        fraction,
-        normal_toward_first,
-    })
+    SweepContact::from_query(fraction, normal).ok_or(SweepError::DidNotConverge)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

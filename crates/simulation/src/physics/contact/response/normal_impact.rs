@@ -3,7 +3,7 @@ use std::{error::Error, fmt};
 use glam::DVec3;
 
 use super::Restitution;
-use crate::physics::{rigid_bodies::RigidBodyState, vector::euclidean_length};
+use crate::physics::{contact::ContactNormal, rigid_bodies::RigidBodyState};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ImpactResponse {
@@ -18,14 +18,10 @@ pub struct ImpactResponse {
 pub fn resolve_normal_impact(
     first: &RigidBodyState,
     second: &RigidBodyState,
-    normal_toward_first: DVec3,
+    normal: ContactNormal,
     restitution: Restitution,
 ) -> Result<ImpactResponse, ImpactError> {
-    let normal_length = euclidean_length(normal_toward_first);
-    if !normal_length.is_finite() || normal_length == 0.0 {
-        return Err(ImpactError::InvalidNormal);
-    }
-    let normal = normal_toward_first / normal_length;
+    let normal = normal.toward_first();
     let first_velocity = first.motion().velocity_metres_per_second();
     let second_velocity = second.motion().velocity_metres_per_second();
     let closing_speed = -(first_velocity - second_velocity).dot(normal);
@@ -57,14 +53,12 @@ pub fn resolve_normal_impact(
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ImpactError {
-    InvalidNormal,
     OutOfRange,
 }
 
 impl fmt::Display for ImpactError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
-            Self::InvalidNormal => "contact normal must be finite and nonzero",
             Self::OutOfRange => "the impact exceeds the numeric range",
         })
     }

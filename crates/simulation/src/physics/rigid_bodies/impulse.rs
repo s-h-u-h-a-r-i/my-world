@@ -2,57 +2,86 @@ use std::{error::Error, fmt};
 
 use glam::DVec3;
 
-use super::{LinearMotion, RigidBodyState};
+use super::{LinearMotion, RotatingBodyState};
 
-/// Applies an instantaneous impulse to a free, rigid body with angular state.
-///
-/// Both inputs are in world coordinates. The point is in metres and the
-/// impulse in N·s. The body's pose is fixed during the impulse. The changes
-/// in linear and angular momentum are J and r × J, where r is the offset
-/// from the centre of mass to the point of application.
-/// See [the impulse application derivation](https://web.stanford.edu/class/cs205b/lectures/lecture8.pdf#page=8).
-pub fn apply_impulse_at_point(
-    body: RigidBodyState,
+/// An impulse (N·s) applied at a point (m), both in world coordinates.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PointImpulse {
     point_metres: DVec3,
     impulse_newton_seconds: DVec3,
-) -> Result<RigidBodyState, ImpulseError> {
-    if !point_metres.is_finite() || !impulse_newton_seconds.is_finite() {
-        return Err(ImpulseError::NonFiniteInput);
-    }
-    let angular = body
-        .angular_motion()
-        .ok_or(ImpulseError::MissingAngularMotion)?;
-    let motion = body.motion();
-    let center_metres = motion.position_metres();
-    let velocity_metres_per_second =
-        motion.velocity_metres_per_second() + impulse_newton_seconds / body.mass_kg();
-    let linear = LinearMotion::new(center_metres, velocity_metres_per_second)
-        .map_err(|_| ImpulseError::OutOfRange)?;
-    let offset_metres = point_metres - center_metres;
-    let angular_momentum = angular.angular_momentum_kg_metres_squared_per_second()
-        + offset_metres.cross(impulse_newton_seconds);
-    let angular = angular
-        .with_angular_momentum(angular_momentum)
-        .map_err(|_| ImpulseError::OutOfRange)?;
+}
 
-    Ok(body.with_motion(linear).with_angular_motion(angular))
+impl PointImpulse {
+    pub fn new(
+        point_metres: DVec3,
+        impulse_newton_seconds: DVec3,
+    ) -> Result<Self, InvalidPointImpulse> {
+        if !point_metres.is_finite() || !impulse_newton_seconds.is_finite() {
+            return Err(InvalidPointImpulse);
+        }
+        Ok(Self {
+            point_metres,
+            impulse_newton_seconds,
+        })
+    }
+
+    /// Applies an instantaneous impulse to a free rigid body without changing its pose.
+    /// The momentum changes are J and r × J, where r is measured from the centre of mass.
+    /// See [Stanford's impulse derivation](https://web.stanford.edu/class/cs205b/lectures/lecture8.pdf#page=8).
+    ///
+    /// A translation-only body cannot receive a point impulse:
+    /// ```compile_fail,E0308
+    /// use simulation::physics::rigid_bodies::{PointImpulse, RigidBodyState};
+    ///
+    /// fn apply_to_translation_only(impulse: PointImpulse, body: RigidBodyState) {
+    ///     let _ = impulse.apply_to(body);
+    /// }
+    /// ```
+    pub fn apply_to(self, body: RotatingBodyState) -> Result<RotatingBodyState, ImpulseOutOfRange> {
+        let impulse = self.impulse_newton_seconds;
+        if impulse == DVec3::ZERO {
+            return Ok(body);
+        }
+
+        let linear_body = body.linear_body();
+        let motion = linear_body.motion();
+        let centre_metres = motion.position_metres();
+        let velocity = motion.velocity_metres_per_second() + impulse / linear_body.mass_kg();
+        let next_motion =
+            LinearMotion::new(centre_metres, velocity).map_err(|_| ImpulseOutOfRange)?;
+
+        let angular = body.angular_motion();
+        let offset_metres = self.point_metres - centre_metres;
+        let angular_momentum =
+            angular.angular_momentum_kg_metres_squared_per_second() + offset_metres.cross(impulse);
+        let next_angular = angular
+            .with_angular_momentum(angular_momentum)
+            .map_err(|_| ImpulseOutOfRange)?;
+
+        Ok(linear_body
+            .with_motion(next_motion)
+            .with_angular_motion(next_angular))
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ImpulseError {
-    NonFiniteInput,
-    MissingAngularMotion,
-    OutOfRange,
-}
+pub struct InvalidPointImpulse;
 
-impl fmt::Display for ImpulseError {
+impl fmt::Display for InvalidPointImpulse {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(match self {
-            Self::NonFiniteInput => "impulse and application point must be finite",
-            Self::MissingAngularMotion => "impulse application requires angular motion",
-            Self::OutOfRange => "impulse application produced an unrepresentable state",
-        })
+        formatter.write_str("impulse and application point must be finite")
     }
 }
 
-impl Error for ImpulseError {}
+impl Error for InvalidPointImpulse {}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ImpulseOutOfRange;
+
+impl fmt::Display for ImpulseOutOfRange {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("impulse application produced an unrepresentable state")
+    }
+}
+
+impl Error for ImpulseOutOfRange {}

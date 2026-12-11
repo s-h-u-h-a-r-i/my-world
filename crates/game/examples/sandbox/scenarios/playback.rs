@@ -1,5 +1,6 @@
 use bevy::{math::DVec3, prelude::*};
 use simulation::physics::{
+    StepInterval,
     contact::{Collider, PairStepError, Restitution, advance_pair},
     rigid_bodies::{LinearMotion, RigidBodyState},
 };
@@ -55,7 +56,7 @@ impl Playback {
         self.remaining_steps == 0
     }
 
-    fn step(&mut self, elapsed_seconds: f64) -> Result<(), PairStepError> {
+    fn step(&mut self, interval: StepInterval) -> Result<(), PairStepError> {
         let [first, second] = self.bodies;
         let [first_collider, second_collider] = &self.colliders;
         let result = advance_pair(
@@ -64,7 +65,7 @@ impl Playback {
             second,
             second_collider,
             self.restitution,
-            elapsed_seconds,
+            interval,
         )?;
         self.bodies = [result.first, result.second];
         self.remaining_steps -= 1;
@@ -86,7 +87,7 @@ pub(super) fn authored_body(
 pub(super) fn advance(mut playback: ResMut<Playback>, time: Res<Time<Fixed>>) {
     if !playback.is_complete() {
         playback
-            .step(time.delta_secs_f64())
+            .step(StepInterval::from(time.delta()))
             .expect("authored sandbox collision must remain in the translation model's domain");
     }
 }

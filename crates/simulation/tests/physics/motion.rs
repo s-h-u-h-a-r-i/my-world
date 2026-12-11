@@ -1,5 +1,6 @@
 use glam::DVec3;
 use simulation::physics::{
+    Acceleration, InvalidAcceleration, InvalidStepInterval, StepInterval,
     gravity::acceleration_at,
     rigid_bodies::{LinearMotion, MotionError},
 };
@@ -13,8 +14,9 @@ fn a_body_released_from_rest_falls_under_gravity() {
     let mut motion = LinearMotion::new(start, DVec3::ZERO).unwrap();
 
     // Sample the spherical field anew each step.
-    let step = 0.01;
-    for _ in 0..100 {
+    let step = StepInterval::from_seconds(0.01).unwrap();
+    let steps_in_one_second = 100;
+    for _ in 0..steps_in_one_second {
         let acceleration = acceleration_at(&earth, DVec3::ZERO, motion.position_metres()).unwrap();
         motion = motion
             .advance_with_constant_acceleration(acceleration, step)
@@ -37,7 +39,10 @@ fn zero_acceleration_preserves_velocity() {
     let initial_position = DVec3::new(1.0, 2.0, 3.0);
     let initial = LinearMotion::new(initial_position, initial_velocity).unwrap();
     let result = initial
-        .advance_with_constant_acceleration(DVec3::ZERO, 2.0)
+        .advance_with_constant_acceleration(
+            Acceleration::ZERO,
+            StepInterval::from_seconds(2.0).unwrap(),
+        )
         .unwrap();
 
     assert_eq!(result.position_metres(), DVec3::new(5.0, -4.0, 4.0));
@@ -56,24 +61,23 @@ fn rejects_invalid_and_unrepresentable_motion() {
         Err(MotionError::NonFiniteInput)
     );
 
+    assert_eq!(Acceleration::new(invalid), Err(InvalidAcceleration));
     let initial = LinearMotion::new(DVec3::ZERO, DVec3::ZERO).unwrap();
     assert_eq!(
-        initial.advance_with_constant_acceleration(invalid, 1.0),
-        Err(MotionError::NonFiniteInput)
-    );
-    assert_eq!(
-        initial.advance_with_constant_acceleration(DVec3::X * f64::MAX, 2.0),
+        initial.advance_with_constant_acceleration(
+            Acceleration::new(DVec3::X * f64::MAX).unwrap(),
+            StepInterval::from_seconds(2.0).unwrap(),
+        ),
         Err(MotionError::OutOfRange)
     );
 }
 
 #[test]
 fn rejects_negative_and_non_finite_elapsed_time() {
-    let initial = LinearMotion::new(DVec3::ZERO, DVec3::X).unwrap();
     for seconds in [-0.01, f64::NAN, f64::INFINITY] {
         assert_eq!(
-            initial.advance_with_constant_acceleration(DVec3::ZERO, seconds),
-            Err(MotionError::InvalidElapsedTime)
+            StepInterval::from_seconds(seconds),
+            Err(InvalidStepInterval)
         );
     }
 }

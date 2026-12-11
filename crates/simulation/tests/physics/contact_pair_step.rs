@@ -1,13 +1,10 @@
 use glam::DVec3;
 use simulation::physics::{
+    StepInterval,
     contact::{Collider, ConvexGeometry, Restitution, advance_pair},
-    rigid_bodies::{LinearMotion, RigidBodyState},
 };
 
-fn body(mass_kg: f64, position_metres: DVec3, velocity_metres_per_second: DVec3) -> RigidBodyState {
-    let motion = LinearMotion::new(position_metres, velocity_metres_per_second).unwrap();
-    RigidBodyState::new(mass_kg, motion).unwrap()
-}
+use super::fixtures::{body, sphere};
 
 #[test]
 fn sphere_and_box_exchange_normal_velocities_and_finish_the_step() {
@@ -24,16 +21,17 @@ fn sphere_and_box_exchange_normal_velocities_and_finish_the_step() {
         second,
         &cuboid,
         Restitution::PERFECTLY_ELASTIC,
-        elapsed_seconds,
+        StepInterval::from_seconds(elapsed_seconds).unwrap(),
     )
     .unwrap();
 
     let contact = result.contact.unwrap();
     let tolerance = 1e-6;
-    assert!((contact.fraction * elapsed_seconds - 1.0).abs() < tolerance);
+    assert!((contact.fraction() * elapsed_seconds - 1.0).abs() < tolerance);
     assert!(
         contact
-            .normal_toward_first
+            .normal()
+            .toward_first()
             .abs_diff_eq(-DVec3::X, tolerance)
     );
     assert!(
@@ -66,10 +64,6 @@ fn sphere_and_box_exchange_normal_velocities_and_finish_the_step() {
     );
 }
 
-fn sphere(radius_metres: f64) -> Collider {
-    Collider::new(ConvexGeometry::sphere(radius_metres).unwrap())
-}
-
 #[test]
 fn advances_to_impact_and_uses_the_new_velocities_for_the_rest_of_the_step() {
     let first = body(2.0, DVec3::X * -3.0, DVec3::X * 2.0);
@@ -81,13 +75,18 @@ fn advances_to_impact_and_uses_the_new_velocities_for_the_rest_of_the_step() {
         second,
         &sphere(1.0),
         Restitution::PERFECTLY_ELASTIC,
-        elapsed,
+        StepInterval::from_seconds(elapsed).unwrap(),
     )
     .unwrap();
 
     let contact = result.contact.unwrap();
-    assert!((contact.fraction * elapsed - 1.0).abs() < 1e-12);
-    assert!(contact.normal_toward_first.abs_diff_eq(-DVec3::X, 1e-12));
+    assert!((contact.fraction() * elapsed - 1.0).abs() < 1e-12);
+    assert!(
+        contact
+            .normal()
+            .toward_first()
+            .abs_diff_eq(-DVec3::X, 1e-12)
+    );
     assert!(
         result
             .first
@@ -122,7 +121,7 @@ fn advances_the_full_step_when_there_is_no_contact() {
         second,
         &sphere(1.0),
         Restitution::PERFECTLY_ELASTIC,
-        1.0,
+        StepInterval::from_seconds(1.0).unwrap(),
     )
     .unwrap();
     assert_eq!(result.contact, None);
@@ -140,11 +139,11 @@ fn preserves_fractional_nanosecond_contact_timing() {
         second,
         &sphere(1e-9),
         Restitution::PERFECTLY_ELASTIC,
-        1e-9,
+        StepInterval::from_seconds(1e-9).unwrap(),
     )
     .unwrap();
 
-    assert!((result.contact.unwrap().fraction - 0.5).abs() < 1e-12);
+    assert!((result.contact.unwrap().fraction() - 0.5).abs() < 1e-12);
     assert!(
         result
             .first
@@ -174,7 +173,7 @@ fn fixed_steps_can_continue_through_the_collision() {
             second,
             &sphere(1.0),
             Restitution::PERFECTLY_ELASTIC,
-            step,
+            StepInterval::from_seconds(step).unwrap(),
         )
         .unwrap();
         if result.first.motion().velocity_metres_per_second()

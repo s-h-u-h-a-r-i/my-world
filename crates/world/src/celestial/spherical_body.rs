@@ -1,5 +1,6 @@
 use std::{error::Error, fmt};
 
+/// Properties of a spherically symmetric source for Newtonian gravity.
 #[derive(Clone, Copy, Debug)]
 pub struct SphericalBody {
     radius_metres: f64,
@@ -7,6 +8,7 @@ pub struct SphericalBody {
 }
 
 impl SphericalBody {
+    /// Creates a body from its radius (m) and standard gravitational parameter GM (m³/s²).
     pub const fn new(
         radius_metres: f64,
         gravitational_parameter: f64,
@@ -28,6 +30,7 @@ impl SphericalBody {
         self.radius_metres
     }
 
+    /// Standard gravitational parameter GM in m³/s².
     pub const fn gravitational_parameter(&self) -> f64 {
         self.gravitational_parameter
     }

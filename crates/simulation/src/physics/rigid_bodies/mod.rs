@@ -5,7 +5,7 @@ mod inertia;
 mod motion;
 
 pub use angular_motion::{AngularMotion, AngularMotionError};
-pub use body_state::{InvalidMass, RigidBodyState};
-pub use impulse::{ImpulseError, apply_impulse_at_point};
+pub use body_state::{InvalidMass, RigidBodyState, RotatingBodyState};
+pub use impulse::{ImpulseOutOfRange, InvalidPointImpulse, PointImpulse};
 pub use inertia::{InvalidPrincipalInertia, PrincipalInertia};
 pub use motion::{LinearMotion, MotionError};

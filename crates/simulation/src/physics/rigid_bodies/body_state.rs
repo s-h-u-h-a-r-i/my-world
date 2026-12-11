@@ -1,14 +1,12 @@
 use std::{error::Error, fmt};
 
-use crate::physics::rigid_bodies::AngularMotion;
+use super::{AngularMotion, LinearMotion};
 
-use super::LinearMotion;
-
+/// The mass and centre-of-mass motion used by translation-only models.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RigidBodyState {
     mass_kg: f64,
     motion: LinearMotion,
-    angular_motion: Option<AngularMotion>,
 }
 
 impl RigidBodyState {
@@ -16,11 +14,7 @@ impl RigidBodyState {
         if !mass_kg.is_finite() || mass_kg <= 0.0 {
             return Err(InvalidMass);
         }
-        Ok(Self {
-            mass_kg,
-            motion,
-            angular_motion: None,
-        })
+        Ok(Self { mass_kg, motion })
     }
 
     pub fn mass_kg(&self) -> f64 {
@@ -31,19 +25,32 @@ impl RigidBodyState {
         self.motion
     }
 
-    pub fn angular_motion(&self) -> Option<AngularMotion> {
-        self.angular_motion
-    }
-
     pub(in crate::physics) fn with_motion(self, motion: LinearMotion) -> Self {
         Self { motion, ..self }
     }
 
-    pub fn with_angular_motion(self, angular_motion: AngularMotion) -> Self {
-        Self {
-            angular_motion: Some(angular_motion),
-            ..self
+    pub fn with_angular_motion(self, angular_motion: AngularMotion) -> RotatingBodyState {
+        RotatingBodyState {
+            linear_body: self,
+            angular_motion,
         }
+    }
+}
+
+/// A rigid body with both centre-of-mass motion and rotational state.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RotatingBodyState {
+    linear_body: RigidBodyState,
+    angular_motion: AngularMotion,
+}
+
+impl RotatingBodyState {
+    pub fn linear_body(&self) -> RigidBodyState {
+        self.linear_body
+    }
+
+    pub fn angular_motion(&self) -> AngularMotion {
+        self.angular_motion
     }
 }
 
