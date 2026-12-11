@@ -42,6 +42,18 @@
   reasons. Give each module an interface that exposes what callers need and
   keeps implementation details private.
 
+### API preconditions
+
+- Before implementing a function, identify what must already be true of each
+  argument. Encode those requirements in the parameter types when the language
+  can express them.
+- If a function immediately rejects a valid state of an argument, review the
+  signature. Require the narrower type or capability when callers can establish
+  it before the call. Validate dynamic inputs where they enter that type.
+- Before finishing, review new and changed public APIs for runtime checks that
+  compensate for overly broad parameter types. Explain any requirement that
+  must remain a runtime check.
+
 ## Verification
 
 - For new behavior, write and run an automated test first. Record its expected
