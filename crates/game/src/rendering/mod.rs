@@ -1,5 +1,5 @@
 pub mod palette;
 
-mod sphere;
+mod mesh;
 
-pub use sphere::spawn_sphere;
+pub use mesh::spawn_mesh;

@@ -1,5 +1,5 @@
 use bevy::prelude::*;
-use my_world::rendering::{palette, spawn_sphere};
+use my_world::rendering::{palette, spawn_mesh};
 
 use super::experiment::{CollisionExperiment, SPHERE_RADIUS_METRES};
 
@@ -22,7 +22,7 @@ pub(super) fn spawn(
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
     for (body_index, (body, colour)) in experiment.bodies().iter().zip(SPHERE_COLOURS).enumerate() {
-        let entity = spawn_sphere(
+        let entity = spawn_mesh(
             &mut commands,
             &mut meshes,
             &mut materials,

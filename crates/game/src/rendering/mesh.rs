@@ -1,17 +1,16 @@
 use bevy::prelude::*;
 
-/// Spawns a renderable sphere with the supplied material and transform.
-pub fn spawn_sphere(
+pub fn spawn_mesh(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
     materials: &mut Assets<StandardMaterial>,
-    sphere: Sphere,
+    mesh: impl Into<Mesh>,
     material: StandardMaterial,
     transform: Transform,
 ) -> Entity {
     commands
         .spawn((
-            Mesh3d(meshes.add(sphere)),
+            Mesh3d(meshes.add(mesh)),
             MeshMaterial3d(materials.add(material)),
             transform,
         ))
