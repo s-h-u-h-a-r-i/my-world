@@ -50,7 +50,6 @@ impl Collision {
 
     pub(super) fn advance(&mut self, interval: StepInterval) {
         let [first, second] = self.bodies;
-        // TODO: remove Clone, Copy for understanding
         let [first_collider, second_collider] = &self.colliders;
         let result = advance_pair(
             first,
