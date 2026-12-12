@@ -41,6 +41,18 @@
 - Separate rules, state, and presentation where they change for different
   reasons. Give each module an interface that exposes what callers need and
   keeps implementation details private.
+- The request defines the outcome. Determine the scope of the changes from
+  what it takes to implement that outcome correctly. Refactor existing code
+  across modules or crates when the work exposes a misplaced responsibility,
+  a duplicated rule, or an interface that cannot support the new use.
+- Before drafting, inspect the existing callers and the code that owns the
+  behavior. If the new use reveals a flaw in that ownership or interface,
+  include the refactor and caller migrations in the same proposal or change.
+  A smaller diff is insufficient justification for duplicating behavior or
+  leaving a known design flaw in the path being changed.
+- When the refactor is broad, show the proposed ownership, affected callers,
+  and verification plan before implementation. Preserve behavior outside the
+  requested outcome.
 
 ### API preconditions
 
