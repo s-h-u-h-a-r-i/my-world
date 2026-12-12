@@ -1,6 +1,6 @@
 use bevy::prelude::*;
 
-use super::playback::{Participant, Playback};
+use super::collision::{CollisionPlayback, Participant};
 
 pub(super) struct Stage {
     pub(super) camera_position_metres: Vec3,
@@ -30,12 +30,15 @@ impl Stage {
 #[derive(Component)]
 pub(super) struct BodyView(pub(super) Participant);
 
-pub(super) fn sync(playback: Res<Playback>, mut views: Query<(&BodyView, &mut Transform)>) {
+pub(super) fn sync(
+    playback: Res<CollisionPlayback>,
+    mut views: Query<(&BodyView, &mut Transform)>,
+) {
     if !playback.is_changed() {
         return;
     }
 
     for (view, mut transform) in &mut views {
-        transform.translation = playback.position_metres(view.0).as_vec3();
+        transform.translation = playback.current().position_metres(view.0).as_vec3();
     }
 }

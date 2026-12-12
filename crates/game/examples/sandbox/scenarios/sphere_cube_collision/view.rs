@@ -2,7 +2,7 @@ use bevy::prelude::*;
 use my_world::rendering::{palette, spawn_mesh};
 
 use super::super::{
-    playback::Playback,
+    collision::CollisionPlayback,
     preview::{BodyView, Stage},
 };
 use super::experiment::{CUBE, CUBE_HALF_EXTENT_METRES, SPHERE, SPHERE_RADIUS_METRES};
@@ -16,7 +16,7 @@ const STAGE: Stage = Stage {
 
 pub(super) fn spawn(
     mut commands: Commands,
-    playback: Res<Playback>,
+    playback: Res<CollisionPlayback>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
@@ -26,7 +26,7 @@ pub(super) fn spawn(
         &mut materials,
         Sphere::new(SPHERE_RADIUS_METRES as f32),
         StandardMaterial::from(palette::CYAN),
-        Transform::from_translation(playback.position_metres(SPHERE).as_vec3()),
+        Transform::from_translation(playback.current().position_metres(SPHERE).as_vec3()),
     );
     commands.entity(sphere).insert(BodyView(SPHERE));
 
@@ -37,7 +37,7 @@ pub(super) fn spawn(
         &mut materials,
         Cuboid::from_size(Vec3::splat(cube_edge_metres)),
         StandardMaterial::from(palette::ORANGE),
-        Transform::from_translation(playback.position_metres(CUBE).as_vec3()),
+        Transform::from_translation(playback.current().position_metres(CUBE).as_vec3()),
     );
     commands.entity(cube).insert(BodyView(CUBE));
 

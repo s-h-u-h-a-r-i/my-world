@@ -2,7 +2,7 @@ use bevy::prelude::*;
 use my_world::rendering::{palette, spawn_mesh};
 
 use super::super::{
-    playback::{Participant, Playback},
+    collision::{CollisionPlayback, Participant},
     preview::{BodyView, Stage},
 };
 use super::experiment::SPHERE_RADIUS_METRES;
@@ -18,7 +18,7 @@ const STAGE: Stage = Stage {
 
 pub(super) fn spawn(
     mut commands: Commands,
-    playback: Res<Playback>,
+    playback: Res<CollisionPlayback>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
@@ -33,7 +33,7 @@ pub(super) fn spawn(
                 perceptual_roughness: SPHERE_ROUGHNESS,
                 ..default()
             },
-            Transform::from_translation(playback.position_metres(participant).as_vec3()),
+            Transform::from_translation(playback.current().position_metres(participant).as_vec3()),
         );
         commands.entity(entity).insert(BodyView(participant));
     }

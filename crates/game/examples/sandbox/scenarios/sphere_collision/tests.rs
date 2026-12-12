@@ -1,7 +1,7 @@
 use bevy::prelude::*;
 
 use super::super::{
-    playback::Playback,
+    collision::CollisionPlayback,
     test_support::{press_replay, test_app, tick, visible_positions},
 };
 use super::SphereCollisionPlugin;
@@ -31,19 +31,29 @@ fn fixed_ticks_drive_the_visible_spheres_and_end_the_scenario() {
     assert_eq!(visible_x_positions(&mut app), [-1.0, 1.0]);
     tick(&mut app, EXTRA_TICKS_AFTER_IMPACT);
     assert_eq!(visible_x_positions(&mut app), FINAL_X_METRES);
-    assert!(app.world().resource::<Playback>().is_complete());
+    assert!(app.world().resource::<CollisionPlayback>().is_complete());
 }
 
 #[test]
 fn replay_key_restores_the_start_and_repeats_the_same_result() {
     let mut app = test_app(SphereCollisionPlugin);
     tick(&mut app, STEPS_TO_FINISH);
-    let first_run = app.world().resource::<Playback>().bodies();
+    let first_run = app
+        .world()
+        .resource::<CollisionPlayback>()
+        .current()
+        .bodies();
 
     press_replay(&mut app);
 
     assert_eq!(visible_x_positions(&mut app), INITIAL_X_METRES);
-    assert!(!app.world().resource::<Playback>().is_complete());
+    assert!(!app.world().resource::<CollisionPlayback>().is_complete());
     tick(&mut app, STEPS_TO_FINISH);
-    assert_eq!(app.world().resource::<Playback>().bodies(), first_run);
+    assert_eq!(
+        app.world()
+            .resource::<CollisionPlayback>()
+            .current()
+            .bodies(),
+        first_run
+    );
 }

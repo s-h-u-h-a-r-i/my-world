@@ -1,98 +1,73 @@
-use bevy::{math::DVec3, prelude::*};
-use simulation::physics::{
-    StepInterval,
-    contact::{Collider, PairStepError, Restitution, advance_pair},
-    rigid_bodies::{LinearMotion, RigidBodyState},
-};
+use bevy::prelude::*;
+use simulation::physics::StepInterval;
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum Participant {
-    First,
-    Second,
-}
+use crate::app::replay_requested;
 
-impl Participant {
-    pub(super) const ALL: [Self; 2] = [Self::First, Self::Second];
-}
-
-/// State shared by the sandbox's fixed-length, translation-only collision demonstrations.
+/// Fixed-length sandbox playback for an experiment with a reproducible starting state.
 #[derive(Resource)]
-pub(super) struct Playback {
-    initial_bodies: [RigidBodyState; 2],
-    bodies: [RigidBodyState; 2],
-    colliders: [Collider; 2],
-    restitution: Restitution,
+pub(super) struct Playback<E: Send + Sync + 'static> {
+    initial: E,
+    current: E,
     total_steps: usize,
     remaining_steps: usize,
+    advance_experiment: fn(&mut E, StepInterval),
 }
 
-impl Playback {
+impl<E: Clone + Send + Sync + 'static> Playback<E> {
     pub(super) fn new(
-        bodies: [RigidBodyState; 2],
-        colliders: [Collider; 2],
-        restitution: Restitution,
+        initial: E,
         total_steps: usize,
+        advance_experiment: fn(&mut E, StepInterval),
     ) -> Self {
         Self {
-            initial_bodies: bodies,
-            bodies,
-            colliders,
-            restitution,
+            current: initial.clone(),
+            initial,
             total_steps,
             remaining_steps: total_steps,
+            advance_experiment,
         }
     }
 
-    pub(super) fn position_metres(&self, participant: Participant) -> DVec3 {
-        self.bodies[participant as usize].motion().position_metres()
-    }
-
-    #[cfg(test)]
-    pub(super) fn bodies(&self) -> [RigidBodyState; 2] {
-        self.bodies
+    pub(super) fn current(&self) -> &E {
+        &self.current
     }
 
     pub(super) fn is_complete(&self) -> bool {
         self.remaining_steps == 0
     }
-
-    fn step(&mut self, interval: StepInterval) -> Result<(), PairStepError> {
-        let [first, second] = self.bodies;
-        let [first_collider, second_collider] = &self.colliders;
-        let result = advance_pair(
-            first,
-            first_collider,
-            second,
-            second_collider,
-            self.restitution,
-            interval,
-        )?;
-        self.bodies = [result.first, result.second];
-        self.remaining_steps -= 1;
-        Ok(())
-    }
 }
 
-pub(super) fn authored_body(
-    mass_kg: f64,
-    position_metres: DVec3,
-    velocity_metres_per_second: DVec3,
-) -> RigidBodyState {
-    let motion = LinearMotion::new(position_metres, velocity_metres_per_second)
-        .expect("sandbox scenario must supply finite initial motion");
-    RigidBodyState::new(mass_kg, motion)
-        .expect("sandbox scenario must supply a positive finite mass")
+pub(super) fn install<E, Spawn, SyncView>(
+    app: &mut App,
+    playback: Playback<E>,
+    fixed_time: Time<Fixed>,
+    spawn_view: impl IntoSystem<(), (), Spawn>,
+    sync_view: impl IntoSystem<(), (), SyncView>,
+) where
+    E: Clone + Send + Sync + 'static,
+{
+    app.insert_resource(fixed_time)
+        .insert_resource(playback)
+        .add_systems(Startup, spawn_view)
+        .add_systems(FixedUpdate, advance::<E>)
+        .add_systems(
+            Update,
+            (replay::<E>.run_if(replay_requested), sync_view).chain(),
+        );
 }
 
-pub(super) fn advance(mut playback: ResMut<Playback>, time: Res<Time<Fixed>>) {
+fn advance<E: Clone + Send + Sync + 'static>(
+    mut playback: ResMut<Playback<E>>,
+    time: Res<Time<Fixed>>,
+) {
     if !playback.is_complete() {
-        playback
-            .step(StepInterval::from(time.delta()))
-            .expect("authored sandbox collision must remain in the translation model's domain");
+        let advance_experiment = playback.advance_experiment;
+        advance_experiment(&mut playback.current, StepInterval::from(time.delta()));
+        playback.remaining_steps -= 1;
     }
 }
 
-pub(super) fn replay(mut playback: ResMut<Playback>) {
-    playback.bodies = playback.initial_bodies;
+fn replay<E: Clone + Send + Sync + 'static>(mut playback: ResMut<Playback<E>>) {
+    playback.current = playback.initial.clone();
     playback.remaining_steps = playback.total_steps;
 }

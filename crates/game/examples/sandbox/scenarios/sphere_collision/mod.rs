@@ -6,6 +6,8 @@ mod tests;
 
 use bevy::prelude::*;
 
+use super::{playback, preview};
+
 pub(crate) struct SphereCollisionPlugin;
 
 impl SphereCollisionPlugin {
@@ -14,7 +16,12 @@ impl SphereCollisionPlugin {
 
 impl Plugin for SphereCollisionPlugin {
     fn build(&self, app: &mut App) {
-        super::install(app, experiment::playback(), experiment::STEP_INTERVAL)
-            .add_systems(Startup, view::spawn);
+        playback::install(
+            app,
+            experiment::playback(),
+            Time::<Fixed>::from_duration(experiment::STEP_INTERVAL),
+            view::spawn,
+            preview::sync,
+        );
     }
 }

@@ -4,15 +4,18 @@ mod scenarios;
 use std::{ffi::OsStr, process::ExitCode};
 
 use scenarios::{
-    sphere_collision::SphereCollisionPlugin, sphere_cube_collision::SphereCubeCollisionPlugin,
+    cube_spin::CubeSpinPlugin, sphere_collision::SphereCollisionPlugin,
+    sphere_cube_collision::SphereCubeCollisionPlugin,
 };
 
 const SPHERE_CUBE_OPTION: &str = "--sphere-cube";
+const CUBE_SPIN_OPTION: &str = "--cube-spin";
 
 #[derive(Debug, PartialEq, Eq)]
 enum Scenario {
     Spheres,
     SphereCube,
+    CubeSpin,
 }
 
 impl Scenario {
@@ -23,6 +26,9 @@ impl Scenario {
             Some(option) if option.as_ref() == SPHERE_CUBE_OPTION && args.next().is_none() => {
                 Some(Self::SphereCube)
             }
+            Some(option) if option.as_ref() == CUBE_SPIN_OPTION && args.next().is_none() => {
+                Some(Self::CubeSpin)
+            }
             Some(_) => None,
         }
     }
@@ -30,6 +36,7 @@ impl Scenario {
     fn run(self) {
         match self {
             Self::Spheres => app::run_scenario(SphereCollisionPlugin::NAME, SphereCollisionPlugin),
+            Self::CubeSpin => app::run_scenario(CubeSpinPlugin::NAME, CubeSpinPlugin),
             Self::SphereCube => {
                 app::run_scenario(SphereCubeCollisionPlugin::NAME, SphereCubeCollisionPlugin)
             }
@@ -48,11 +55,15 @@ fn main() -> ExitCode {
 
 #[cfg(test)]
 mod tests {
-    use super::{SPHERE_CUBE_OPTION, Scenario};
+    use super::{CUBE_SPIN_OPTION, SPHERE_CUBE_OPTION, Scenario};
 
     #[test]
     fn selects_a_scenario_from_valid_arguments() {
         assert_eq!(Scenario::select([] as [&str; 0]), Some(Scenario::Spheres));
+        assert_eq!(
+            Scenario::select([CUBE_SPIN_OPTION]),
+            Some(Scenario::CubeSpin)
+        );
         assert_eq!(
             Scenario::select([SPHERE_CUBE_OPTION]),
             Some(Scenario::SphereCube)

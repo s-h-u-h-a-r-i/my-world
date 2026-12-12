@@ -3,7 +3,11 @@ use std::time::Duration;
 use bevy::math::DVec3;
 use simulation::physics::contact::{Collider, ConvexGeometry, Restitution};
 
-use super::super::playback::{Playback, authored_body};
+use super::super::{
+    collision::{Collision, CollisionPlayback},
+    initial_conditions::authored_body,
+    playback::Playback,
+};
 
 pub(super) const SPHERE_RADIUS_METRES: f64 = 1.0;
 pub(super) const STEP_INTERVAL: Duration = Duration::from_millis(10);
@@ -15,18 +19,18 @@ const PLAYBACK_STEPS: usize = 150;
 const RESTITUTION: Restitution = Restitution::PERFECTLY_ELASTIC;
 
 /// Two equal spheres approach head-on and exchange velocities in a force-free step model.
-pub(super) fn playback() -> Playback {
+pub(super) fn playback() -> CollisionPlayback {
     let offset = DVec3::X * INITIAL_OFFSET_METRES;
     let velocity = DVec3::X * APPROACH_SPEED_METRES_PER_SECOND;
     let collider =
         Collider::new(ConvexGeometry::sphere(SPHERE_RADIUS_METRES).expect("valid scenario radius"));
-    Playback::new(
+    let collision = Collision::new(
         [
             authored_body(SPHERE_MASS_KG, -offset, velocity),
             authored_body(SPHERE_MASS_KG, offset, -velocity),
         ],
         [collider; 2],
         RESTITUTION,
-        PLAYBACK_STEPS,
-    )
+    );
+    Playback::new(collision, PLAYBACK_STEPS, Collision::advance)
 }
