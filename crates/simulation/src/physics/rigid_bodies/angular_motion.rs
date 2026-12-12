@@ -1,9 +1,9 @@
 use std::{error::Error, fmt};
 
-use glam::DVec3;
+use glam::{DQuat, DVec3};
 
 use super::PrincipalInertia;
-use crate::physics::Orientation;
+use crate::physics::{Orientation, StepInterval, vector::euclidean_length};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct AngularMotion {
@@ -44,6 +44,23 @@ impl AngularMotion {
         rotation * self.inertia.angular_velocity(principal_axis_momentum)
     }
 
+    /// Advances orientation over a torque-free interval with a midpoint step.
+    ///
+    /// World-space angular momentum is conserved. The midpoint estimates the
+    /// changing angular velocity of a body with unequal principal moments.
+    /// The caller chooses an interval short enough to resolve that change.
+    /// See [MIT's notes on rigid-body dynamics](https://ocw.mit.edu/courses/8-09-classical-mechanics-iii-fall-2014/6fe39e8d5ce4ce746ca256dfea665eda_MIT8_09F14_Chapter_2.pdf#page=16).
+    pub fn advance_torque_free(self, elapsed: StepInterval) -> Result<Self, AngularMotionError> {
+        let seconds = elapsed.as_seconds();
+        if seconds == 0.0 || self.angular_momentum == DVec3::ZERO {
+            return Ok(self);
+        }
+
+        let midpoint =
+            self.rotate_for(self.angular_velocity_radians_per_second(), seconds * 0.5)?;
+        self.rotate_for(midpoint.angular_velocity_radians_per_second(), seconds)
+    }
+
     pub(super) fn with_angular_momentum(
         self,
         angular_momentum: DVec3,
@@ -53,6 +70,34 @@ impl AngularMotion {
         }
         let next = Self {
             angular_momentum,
+            ..self
+        };
+        if !next.angular_velocity_radians_per_second().is_finite() {
+            return Err(AngularMotionError::OutOfRange);
+        }
+        Ok(next)
+    }
+
+    fn rotate_for(
+        self,
+        world_angular_velocity: DVec3,
+        seconds: f64,
+    ) -> Result<Self, AngularMotionError> {
+        let angle_about_world_axis = world_angular_velocity * seconds;
+        let angle_radians = euclidean_length(angle_about_world_axis);
+        if !angle_radians.is_finite() {
+            return Err(AngularMotionError::OutOfRange);
+        }
+        if angle_radians == 0.0 {
+            return Ok(self);
+        }
+
+        let world_axis = angle_about_world_axis / angle_radians;
+        let delta = DQuat::from_axis_angle(world_axis, angle_radians);
+        let orientation = Orientation::new(delta * self.orientation.quaternion())
+            .map_err(|_| AngularMotionError::OutOfRange)?;
+        let next = Self {
+            orientation,
             ..self
         };
         if !next.angular_velocity_radians_per_second().is_finite() {
