@@ -66,6 +66,21 @@
   compensate for overly broad parameter types. Explain any requirement that
   must remain a runtime check.
 
+### Error handling
+
+- Return errors for failures that can arise from input, configuration,
+  dependencies, or runtime calculations. Preserve the cause and let the caller
+  that owns the operation decide whether to recover, retry, or stop.
+- When adding context to an error, describe the operation that failed and
+  identify the affected item when known. Preserve the original error as the
+  cause. State a specific cause only when the error you received establishes it.
+- Use a panic in production only for a broken internal invariant that makes
+  continued execution unsafe or incorrect. State the invariant at the panic
+  site. Review new or changed uses of `unwrap`, `expect`, and assertions against
+  this rule.
+- When an operation can fail partway through, preserve the last valid state
+  until the operation succeeds.
+
 ## Verification
 
 - For new behavior, write and run an automated test first. Record its expected
@@ -74,3 +89,27 @@
   limits.
 - For physical behavior, state units and modeling assumptions, cite an
   authoritative source, and compare the result against independently known behavior.
+- Before finishing a structural change, inspect the resulting file tree,
+  public exports, and caller imports. Correct any mismatch between the
+  intended ownership and what those paths communicate.
+
+### Checklist for code delivered in chat
+
+Whenever you provide code in chat, include a brief checklist after the code.
+For each item, give concrete evidence, mark it not applicable, or state what
+could not be verified. Fix any violation found during the review before delivery.
+
+- **Ownership and layout.** Name the owner of each changed responsibility.
+  Confirm that the file tree, public exports, and caller imports reflect it.
+- **Scope and callers.** Identify the callers migrated and any shared logic
+  reused or refactored. Explain any new dependency.
+- **API preconditions.** Name the requirements enforced by types and explain
+  the checks that still need to run at runtime.
+- **Error handling.** Identify where errors are handled, how their causes are
+  preserved, and whether a failed operation leaves the last valid state intact.
+  Justify any production panic introduced or changed.
+- **Verification.** Report the checks actually run and their results. For new
+  behavior, include the expected first test failure. For physical behavior,
+  state the units, assumptions, and independent reference used.
+- **Delivery.** For a multi-file change, show the layout before the code and
+  provide complete files with exact project-relative paths.
