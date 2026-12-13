@@ -1,15 +1,21 @@
 mod app;
+mod playback;
 mod scenarios;
+#[cfg(test)]
+mod test_support;
 
-use std::{ffi::OsStr, process::ExitCode};
+use std::ffi::OsStr;
 
-use scenarios::{
-    cube_spin::CubeSpinPlugin, sphere_collision::SphereCollisionPlugin,
-    sphere_cube_collision::SphereCubeCollisionPlugin,
-};
+use bevy::prelude::{AppExit, Result};
+use scenarios::{cube_spin, sphere_collision, sphere_cube_collision};
 
 const SPHERE_CUBE_OPTION: &str = "--sphere-cube";
 const CUBE_SPIN_OPTION: &str = "--cube-spin";
+
+fn usage() -> String {
+    let options = Scenario::OPTIONS.map(|(option, _)| option).join(" | ");
+    format!("Usage: sandbox [{options}]")
+}
 
 #[derive(Debug, PartialEq, Eq)]
 enum Scenario {
@@ -19,43 +25,58 @@ enum Scenario {
 }
 
 impl Scenario {
+    const OPTIONS: [(&str, Self); 2] = [
+        (SPHERE_CUBE_OPTION, Self::SphereCube),
+        (CUBE_SPIN_OPTION, Self::CubeSpin),
+    ];
+
     fn select(args: impl IntoIterator<Item = impl AsRef<OsStr>>) -> Option<Self> {
         let mut args = args.into_iter();
-        match args.next() {
-            None => Some(Self::Spheres),
-            Some(option) if option.as_ref() == SPHERE_CUBE_OPTION && args.next().is_none() => {
-                Some(Self::SphereCube)
-            }
-            Some(option) if option.as_ref() == CUBE_SPIN_OPTION && args.next().is_none() => {
-                Some(Self::CubeSpin)
-            }
-            Some(_) => None,
+        let Some(option) = args.next() else {
+            return Some(Self::Spheres);
+        };
+        if args.next().is_some() {
+            return None;
         }
+        Self::OPTIONS
+            .into_iter()
+            .find_map(|(flag, scenario)| (option.as_ref() == flag).then_some(scenario))
     }
 
-    fn run(self) {
+    fn run(self) -> Result<AppExit> {
         match self {
-            Self::Spheres => app::run_scenario(SphereCollisionPlugin::NAME, SphereCollisionPlugin),
-            Self::CubeSpin => app::run_scenario(CubeSpinPlugin::NAME, CubeSpinPlugin),
+            Self::Spheres => app::run_scenario(sphere_collision::NAME, sphere_collision::install),
+            Self::CubeSpin => app::run_scenario(cube_spin::NAME, cube_spin::install),
             Self::SphereCube => {
-                app::run_scenario(SphereCubeCollisionPlugin::NAME, SphereCubeCollisionPlugin)
+                app::run_scenario(sphere_cube_collision::NAME, sphere_cube_collision::install)
             }
         }
     }
 }
 
-fn main() -> ExitCode {
+fn main() -> AppExit {
     let Some(scenario) = Scenario::select(std::env::args_os().skip(1)) else {
-        eprintln!("Usage: sandbox [{SPHERE_CUBE_OPTION}]");
-        return ExitCode::FAILURE;
+        eprintln!("{}", usage());
+        return AppExit::error();
     };
-    scenario.run();
-    ExitCode::SUCCESS
+    match scenario.run() {
+        Ok(exit) => exit,
+        Err(error) => {
+            eprint!("{error}");
+            AppExit::error()
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{CUBE_SPIN_OPTION, SPHERE_CUBE_OPTION, Scenario};
+    use super::{CUBE_SPIN_OPTION, SPHERE_CUBE_OPTION, Scenario, usage};
+
+    #[test]
+    fn usage_lists_both_selectable_options() {
+        assert!(usage().contains(SPHERE_CUBE_OPTION));
+        assert!(usage().contains(CUBE_SPIN_OPTION));
+    }
 
     #[test]
     fn selects_a_scenario_from_valid_arguments() {

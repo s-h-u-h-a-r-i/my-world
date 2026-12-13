@@ -2,15 +2,14 @@ use bevy::prelude::*;
 use my_world::rendering::{palette, spawn_mesh};
 
 use super::{
-    super::{playback::Playback, preview::Stage},
+    super::stage::{Stage, StageLight},
     experiment::{CUBE_EDGE_METRES, Experiment},
 };
+use crate::playback::Playback;
 
 const STAGE: Stage = Stage {
     camera_position_metres: Vec3::new(2.0, 3.5, 9.0),
-    light_position_metres: Vec3::new(-3.0, 5.0, 5.0),
-    light_intensity_lumens: 1_400_000.0,
-    light_range_metres: 25.0,
+    light: StageLight::CUBE_SCENE,
 };
 
 #[derive(Component)]

@@ -1,14 +1,15 @@
 use bevy::prelude::*;
 
-use super::super::test_support::{press_replay, test_app, tick, visible_positions};
-use super::SphereCubeCollisionPlugin;
+use super::super::collision::view::visible_positions;
+use super::install;
+use crate::test_support::{press_replay, test_app, tick};
 
 const POSITION_TOLERANCE_METRES: f32 = 1e-5;
 const TWO_SECONDS_OF_FIXED_TICKS: usize = 100;
 
 #[test]
 fn displays_the_centred_collision_and_replays_it() {
-    let mut app = test_app(SphereCubeCollisionPlugin);
+    let mut app = test_app(install);
 
     check_positions(&mut app, -3.75, 0.0);
     tick(&mut app, TWO_SECONDS_OF_FIXED_TICKS);

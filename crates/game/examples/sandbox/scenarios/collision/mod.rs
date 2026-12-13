@@ -1,13 +1,12 @@
+pub(super) mod view;
+
 use bevy::math::DVec3;
+use bevy::prelude::{ContextExt, Result};
 use simulation::physics::{
     StepInterval,
     contact::{Collider, Restitution, advance_pair},
     rigid_bodies::RigidBodyState,
 };
-
-use super::playback::Playback;
-
-pub(super) type CollisionPlayback = Playback<Collision>;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Participant {
@@ -48,7 +47,7 @@ impl Collision {
         self.bodies
     }
 
-    pub(super) fn advance(&mut self, interval: StepInterval) {
+    pub(super) fn advance(&self, interval: StepInterval) -> Result<Self> {
         let [first, second] = self.bodies;
         let [first_collider, second_collider] = &self.colliders;
         let result = advance_pair(
@@ -59,8 +58,11 @@ impl Collision {
             self.restitution,
             interval,
         )
-        .expect("authored sandbox collision must remain in the translation model's domain");
+        .context("could not advance the collision")?;
 
-        self.bodies = [result.first, result.second];
+        Ok(Self {
+            bodies: [result.first, result.second],
+            ..self.clone()
+        })
     }
 }

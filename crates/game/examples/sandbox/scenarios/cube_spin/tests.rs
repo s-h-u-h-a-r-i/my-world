@@ -2,18 +2,15 @@ use std::f32::consts::PI;
 
 use bevy::prelude::*;
 
-use super::{
-    super::test_support::{press_replay, test_app, tick},
-    CubeSpinPlugin,
-    view::CubeView,
-};
+use super::{install, view::CubeView};
+use crate::test_support::{press_replay, test_app, tick};
 
 const STEPS_IN_ONE_SECOND: usize = 50;
 const POSE_TOLERANCE: f32 = 1e-5;
 
 #[test]
 fn displays_a_quarter_turn_after_one_second_and_resets_on_replay() {
-    let mut app = test_app(CubeSpinPlugin);
+    let mut app = test_app(install);
     assert_eq!(cube_transform(&mut app), Transform::IDENTITY);
 
     tick(&mut app, STEPS_IN_ONE_SECOND);
