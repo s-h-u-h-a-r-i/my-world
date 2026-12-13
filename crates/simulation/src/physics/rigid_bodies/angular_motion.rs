@@ -3,7 +3,7 @@ use std::{error::Error, fmt};
 use glam::{DQuat, DVec3};
 
 use super::PrincipalInertia;
-use crate::physics::{Orientation, StepInterval, vector::euclidean_length};
+use crate::physics::{InvalidOrientation, Orientation, StepInterval, vector::euclidean_length};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct AngularMotion {
@@ -86,7 +86,7 @@ impl AngularMotion {
         let angle_about_world_axis = world_angular_velocity * seconds;
         let angle_radians = euclidean_length(angle_about_world_axis);
         if !angle_radians.is_finite() {
-            return Err(AngularMotionError::OutOfRange);
+            return Err(AngularMotionError::RotationOutOfRange);
         }
         if angle_radians == 0.0 {
             return Ok(self);
@@ -95,7 +95,7 @@ impl AngularMotion {
         let world_axis = angle_about_world_axis / angle_radians;
         let delta = DQuat::from_axis_angle(world_axis, angle_radians);
         let orientation = Orientation::new(delta * self.orientation.quaternion())
-            .map_err(|_| AngularMotionError::OutOfRange)?;
+            .map_err(AngularMotionError::InvalidStepOrientation)?;
         let next = Self {
             orientation,
             ..self
@@ -111,15 +111,31 @@ impl AngularMotion {
 pub enum AngularMotionError {
     NonFiniteMomentum,
     OutOfRange,
+    RotationOutOfRange,
+    InvalidStepOrientation(InvalidOrientation),
 }
 
 impl fmt::Display for AngularMotionError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(match self {
-            Self::NonFiniteMomentum => "angular momentum must be finite",
-            Self::OutOfRange => "angular velocity is out of range",
-        })
+        match self {
+            Self::NonFiniteMomentum => formatter.write_str("angular momentum must be finite"),
+            Self::OutOfRange => formatter.write_str("angular velocity is out of range"),
+            Self::RotationOutOfRange => {
+                formatter.write_str("the angular step angle is out of range")
+            }
+            Self::InvalidStepOrientation(error) => write!(
+                formatter,
+                "could not construct the orientation after rotation: {error}"
+            ),
+        }
     }
 }
 
-impl Error for AngularMotionError {}
+impl Error for AngularMotionError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InvalidStepOrientation(error) => Some(error),
+            _ => None,
+        }
+    }
+}

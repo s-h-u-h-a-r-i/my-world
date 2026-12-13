@@ -108,3 +108,21 @@ fn a_zero_impulse_leaves_the_body_unchanged_even_at_a_distant_point() {
         Ok(body)
     );
 }
+#[test]
+fn out_of_range_impulse_preserves_the_motion_error() {
+    use simulation::physics::rigid_bodies::{LinearMotion, MotionError, RigidBodyState};
+    use std::error::Error;
+
+    let motion = LinearMotion::new(DVec3::ZERO, DVec3::ZERO).unwrap();
+    let light_body = RigidBodyState::new(0.5, motion)
+        .unwrap()
+        .with_angular_motion(rotating_body(Orientation::IDENTITY, DVec3::ZERO).angular_motion());
+    let impulse = PointImpulse::new(DVec3::ZERO, DVec3::X * f64::MAX).unwrap();
+    let error = impulse.apply_to(light_body).unwrap_err();
+
+    assert!(
+        error
+            .source()
+            .is_some_and(|cause| cause.is::<MotionError>())
+    );
+}

@@ -2,7 +2,7 @@ use std::{error::Error, fmt};
 
 use glam::DVec3;
 
-use super::{LinearMotion, RotatingBodyState};
+use super::{AngularMotionError, LinearMotion, MotionError, RotatingBodyState};
 
 /// An impulse (N·s) applied at a point (m), both in world coordinates.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -48,7 +48,7 @@ impl PointImpulse {
         let centre_metres = motion.position_metres();
         let velocity = motion.velocity_metres_per_second() + impulse / linear_body.mass_kg();
         let next_motion =
-            LinearMotion::new(centre_metres, velocity).map_err(|_| ImpulseOutOfRange)?;
+            LinearMotion::new(centre_metres, velocity).map_err(ImpulseOutOfRange::LinearMotion)?;
 
         let angular = body.angular_motion();
         let offset_metres = self.point_metres - centre_metres;
@@ -56,7 +56,7 @@ impl PointImpulse {
             angular.angular_momentum_kg_metres_squared_per_second() + offset_metres.cross(impulse);
         let next_angular = angular
             .with_angular_momentum(angular_momentum)
-            .map_err(|_| ImpulseOutOfRange)?;
+            .map_err(ImpulseOutOfRange::AngularMotion)?;
 
         Ok(linear_body
             .with_motion(next_motion)
@@ -76,12 +76,31 @@ impl fmt::Display for InvalidPointImpulse {
 impl Error for InvalidPointImpulse {}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ImpulseOutOfRange;
+pub enum ImpulseOutOfRange {
+    LinearMotion(MotionError),
+    AngularMotion(AngularMotionError),
+}
 
 impl fmt::Display for ImpulseOutOfRange {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str("impulse application produced an unrepresentable state")
+        match self {
+            Self::LinearMotion(error) => write!(
+                formatter,
+                "could not apply impulse to linear motion: {error}"
+            ),
+            Self::AngularMotion(error) => write!(
+                formatter,
+                "could not apply impulse to angular motion: {error}"
+            ),
+        }
     }
 }
 
-impl Error for ImpulseOutOfRange {}
+impl Error for ImpulseOutOfRange {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        Some(match self {
+            Self::LinearMotion(error) => error,
+            Self::AngularMotion(error) => error,
+        })
+    }
+}

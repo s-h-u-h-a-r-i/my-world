@@ -3,7 +3,7 @@ use std::{error::Error, fmt};
 use glam::DVec3;
 use world::celestial::SphericalBody;
 
-use crate::physics::{Acceleration, vector::euclidean_length};
+use crate::physics::{Acceleration, InvalidAcceleration, vector::euclidean_length};
 
 /// Returns Newtonian acceleration in m/s² at a point on or outside the sphere.
 /// Both positions are in metres in the same coordinate frame. The source is
@@ -32,7 +32,7 @@ pub fn acceleration_at(
 
     let inward_direction = toward_centre / distance_metres;
     let magnitude = body.gravitational_parameter() / distance_metres / distance_metres;
-    Acceleration::new(inward_direction * magnitude).map_err(|_| GravityError::OutOfRange)
+    Acceleration::new(inward_direction * magnitude).map_err(GravityError::InvalidAcceleration)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -40,16 +40,32 @@ pub enum GravityError {
     NonFiniteCoordinates,
     InsideBody,
     OutOfRange,
+    InvalidAcceleration(InvalidAcceleration),
 }
 
 impl fmt::Display for GravityError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(match self {
-            Self::NonFiniteCoordinates => "the centre and query position must be finite",
-            Self::InsideBody => "exterior gravity requires a point on or outside the surface",
-            Self::OutOfRange => "distance or acceleration exceeds the numeric range",
-        })
+        match self {
+            Self::NonFiniteCoordinates => {
+                formatter.write_str("the centre and query position must be finite")
+            }
+            Self::InsideBody => {
+                formatter.write_str("exterior gravity requires a point on or outside the surface")
+            }
+            Self::OutOfRange => formatter.write_str("distance exceeds the numeric range"),
+            Self::InvalidAcceleration(error) => write!(
+                formatter,
+                "could not calculate exterior gravitational acceleration: {error}"
+            ),
+        }
     }
 }
 
-impl Error for GravityError {}
+impl Error for GravityError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::InvalidAcceleration(error) => Some(error),
+            _ => None,
+        }
+    }
+}
