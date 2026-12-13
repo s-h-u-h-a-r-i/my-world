@@ -55,6 +55,43 @@ fn separating_bodies_keep_their_velocities() {
 }
 
 #[test]
+fn elastic_impact_exchanges_velocities_at_the_smallest_positive_mass() {
+    let mass_kg = f64::from_bits(1);
+    let first = body(mass_kg, DVec3::ZERO, DVec3::X);
+    let second = body(mass_kg, DVec3::ZERO, DVec3::ZERO);
+    let normal = ContactNormal::new(-DVec3::X).unwrap();
+    let response =
+        resolve_normal_impact(&first, &second, normal, Restitution::PERFECTLY_ELASTIC).unwrap();
+
+    // Equal masses exchange normal velocities, so the impulse on the first
+    // body is its mass in kg times its velocity change of -1 m/s.
+    assert_eq!(
+        response.impulse_on_first_newton_seconds,
+        -DVec3::X * mass_kg
+    );
+    assert_eq!(response.first_velocity_metres_per_second, DVec3::ZERO);
+    assert_eq!(response.second_velocity_metres_per_second, DVec3::X);
+}
+
+#[test]
+fn elastic_impact_exchanges_velocities_even_when_impulse_rounds_to_zero() {
+    let mass_kg = f64::from_bits(1);
+    let incoming_velocity = DVec3::X * 0.25;
+    let first = body(mass_kg, DVec3::ZERO, incoming_velocity);
+    let second = body(mass_kg, DVec3::ZERO, DVec3::ZERO);
+    let normal = ContactNormal::new(-DVec3::X).unwrap();
+    let response =
+        resolve_normal_impact(&first, &second, normal, Restitution::PERFECTLY_ELASTIC).unwrap();
+
+    assert_eq!(response.impulse_on_first_newton_seconds, DVec3::ZERO);
+    assert_eq!(response.first_velocity_metres_per_second, DVec3::ZERO);
+    assert_eq!(
+        response.second_velocity_metres_per_second,
+        incoming_velocity
+    );
+}
+
+#[test]
 fn frictionless_contact_preserves_tangential_velocity() {
     let first = body(2.0, DVec3::ZERO, DVec3::new(2.0, 4.0, 0.0));
     let second = body(1.0, DVec3::ZERO, DVec3::new(-1.0, 0.0, 3.0));

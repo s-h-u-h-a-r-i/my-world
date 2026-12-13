@@ -30,21 +30,16 @@ pub fn advance_pair(
 ) -> Result<PairStep, PairStepError> {
     let first_end = first
         .motion()
-        .advance_with_constant_acceleration(Acceleration::ZERO, elapsed)?;
+        .advance_with_constant_acceleration(Acceleration::ZERO, elapsed)
+        .map_err(PairStepError::FirstBodyMotion)?;
     let second_end = second
         .motion()
-        .advance_with_constant_acceleration(Acceleration::ZERO, elapsed)?;
-    let first_sweep = ColliderSweep::new(
-        first_collider,
-        first.motion().position_metres(),
-        first_end.position_metres(),
-    )?;
-    let second_sweep = ColliderSweep::new(
-        second_collider,
-        second.motion().position_metres(),
-        second_end.position_metres(),
-    )?;
-    let Some(contact) = first_contact(&first_sweep, &second_sweep)? else {
+        .advance_with_constant_acceleration(Acceleration::ZERO, elapsed)
+        .map_err(PairStepError::SecondBodyMotion)?;
+    let first_sweep = ColliderSweep::from_motion(first_collider, first.motion(), first_end);
+    let second_sweep = ColliderSweep::from_motion(second_collider, second.motion(), second_end);
+    let Some(contact) = first_contact(&first_sweep, &second_sweep).map_err(PairStepError::Sweep)?
+    else {
         return Ok(PairStep {
             first: first.with_motion(first_end),
             second: second.with_motion(second_end),
@@ -54,7 +49,8 @@ pub fn advance_pair(
 
     let (before_impact, after_impact) = contact.split_interval(elapsed);
     // Velocities before contact equal the initial velocities in a force-free step.
-    let response = resolve_normal_impact(&first, &second, contact.normal(), restitution)?;
+    let response = resolve_normal_impact(&first, &second, contact.normal(), restitution)
+        .map_err(PairStepError::Impact)?;
 
     Ok(PairStep {
         first: advance_through_impact(
@@ -62,13 +58,15 @@ pub fn advance_pair(
             response.first_velocity_metres_per_second,
             before_impact,
             after_impact,
-        )?,
+        )
+        .map_err(PairStepError::FirstBodyMotion)?,
         second: advance_through_impact(
             second,
             response.second_velocity_metres_per_second,
             before_impact,
             after_impact,
-        )?,
+        )
+        .map_err(PairStepError::SecondBodyMotion)?,
         contact: Some(contact),
     })
 }
@@ -89,7 +87,8 @@ fn advance_through_impact(
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PairStepError {
-    Motion(MotionError),
+    FirstBodyMotion(MotionError),
+    SecondBodyMotion(MotionError),
     Sweep(SweepError),
     Impact(ImpactError),
 }
@@ -97,9 +96,14 @@ pub enum PairStepError {
 impl fmt::Display for PairStepError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Motion(error) => error.fmt(formatter),
-            Self::Sweep(error) => error.fmt(formatter),
-            Self::Impact(error) => error.fmt(formatter),
+            Self::FirstBodyMotion(error) => {
+                write!(formatter, "could not advance the first body: {error}")
+            }
+            Self::SecondBodyMotion(error) => {
+                write!(formatter, "could not advance the second body: {error}")
+            }
+            Self::Sweep(error) => write!(formatter, "could not find first contact: {error}"),
+            Self::Impact(error) => write!(formatter, "could not resolve normal impact: {error}"),
         }
     }
 }
@@ -107,27 +111,9 @@ impl fmt::Display for PairStepError {
 impl Error for PairStepError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         Some(match self {
-            Self::Motion(error) => error,
+            Self::FirstBodyMotion(error) | Self::SecondBodyMotion(error) => error,
             Self::Sweep(error) => error,
             Self::Impact(error) => error,
         })
-    }
-}
-
-impl From<MotionError> for PairStepError {
-    fn from(error: MotionError) -> Self {
-        Self::Motion(error)
-    }
-}
-
-impl From<SweepError> for PairStepError {
-    fn from(error: SweepError) -> Self {
-        Self::Sweep(error)
-    }
-}
-
-impl From<ImpactError> for PairStepError {
-    fn from(error: ImpactError) -> Self {
-        Self::Impact(error)
     }
 }

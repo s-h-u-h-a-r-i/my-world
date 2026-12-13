@@ -1,14 +1,13 @@
 use std::{error::Error, fmt};
 
 use glam::DVec3;
-use parry3d_f64::shape::{Ball, Cuboid, Shape};
 
 /// A convex shape in collider-local coordinates, with dimensions in metres.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ConvexGeometry(ShapeDimensions);
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum ShapeDimensions {
+pub(super) enum ShapeDimensions {
     Sphere { radius_metres: f64 },
     Cuboid { half_extents_metres: DVec3 },
 }
@@ -30,31 +29,16 @@ impl ConvexGeometry {
         }))
     }
 
-    pub(in crate::physics::contact) fn scale_metres(self) -> f64 {
+    pub(super) const fn dimensions(self) -> ShapeDimensions {
+        self.0
+    }
+
+    pub(super) fn scale_metres(self) -> f64 {
         match self.0 {
             ShapeDimensions::Sphere { radius_metres } => radius_metres,
             ShapeDimensions::Cuboid {
                 half_extents_metres,
             } => half_extents_metres.max_element(),
-        }
-    }
-
-    pub(in crate::physics::contact) fn with_scaled_shape<T>(
-        self,
-        scale_metres: f64,
-        query: impl FnOnce(&dyn Shape) -> T,
-    ) -> Option<T> {
-        match self.0 {
-            ShapeDimensions::Sphere { radius_metres } => {
-                let radius = radius_metres / scale_metres;
-                (radius > 0.0).then(|| query(&Ball::new(radius)))
-            }
-            ShapeDimensions::Cuboid {
-                half_extents_metres,
-            } => {
-                let half_extents = half_extents_metres / scale_metres;
-                (half_extents.min_element() > 0.0).then(|| query(&Cuboid::new(half_extents)))
-            }
         }
     }
 }

@@ -72,6 +72,27 @@ fn detects_contact_at_the_end_of_the_step() {
 }
 
 #[test]
+fn endpoint_fallback_uses_supplied_position_after_a_long_sweep() {
+    let sphere = Collider::new(ConvexGeometry::sphere(1.0).unwrap());
+    let first = sweep(
+        &sphere,
+        DVec3::new(-32_770.0, 1.6, 0.0),
+        DVec3::new(-1.2, 1.6, 0.0),
+    );
+    let second = sweep(&sphere, DVec3::ZERO, DVec3::ZERO);
+
+    // The endpoint is a 3-4-5 triangle scaled to the two radii (2 m).
+    let contact = first_contact(&first, &second).unwrap().unwrap();
+    assert_eq!(contact.fraction(), 1.0);
+    assert!(
+        contact
+            .normal()
+            .toward_first()
+            .abs_diff_eq(DVec3::new(-0.6, 0.8, 0.0), 1e-12,)
+    );
+}
+
+#[test]
 fn ignores_misses_and_hits_beyond_the_step() {
     let collider = sphere(1.0);
     let second = sweep(&collider, DVec3::ZERO, DVec3::ZERO);

@@ -6,7 +6,7 @@ mod pair_step;
 mod response;
 
 pub use collider::{Collider, InvalidColliderPose};
-pub use detection::{ColliderSweep, SweepContact, SweepError, first_contact};
+pub use detection::{ColliderSweep, SweepBackendError, SweepContact, SweepError, first_contact};
 pub use geometry::{ConvexGeometry, InvalidGeometry};
 pub use normal::{ContactNormal, InvalidContactNormal};
 pub use pair_step::{PairStep, PairStepError, advance_pair};
