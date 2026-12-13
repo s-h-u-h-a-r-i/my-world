@@ -89,6 +89,16 @@
   limits.
 - For physical behavior, state units and modeling assumptions, cite an
   authoritative source, and compare the result against independently known behavior.
+- The scope of the request determines what must be reviewed. The first findings
+  determine where to start. Before declaring a compliance review complete,
+  report which areas and applicable rules were examined, what evidence supports
+  the conclusions, and what remains unverified. Include areas that required no
+  changes.
+- A workspace-wide compliance review must examine the existing directory tree,
+  module boundaries, public exports, and caller imports, even if the review
+  ultimately finds no structural changes are needed. When asked to fix
+  violations, correct any structural violations found and migrate affected
+  callers in the same task.
 - Before finishing a structural change, inspect the resulting file tree,
   public exports, and caller imports. Correct any mismatch between the
   intended ownership and what those paths communicate.
