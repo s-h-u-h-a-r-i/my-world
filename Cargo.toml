@@ -1,4 +1,8 @@
 [workspace]
-members = ["crates/game", "crates/world", "crates/simulation"]
-default-members = ["crates/game"]
 resolver = "3"
+members = ["crates/*"]
+
+[workspace.dependencies]
+simulation = { path = "crates/simulation" }
+
+bevy_ecs = "0.20.1"
