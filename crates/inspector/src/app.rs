@@ -1,44 +1,27 @@
 use eframe::egui;
 use simulation::Simulation;
 
-use crate::ui::{components::playback_controls::PlaybackAction, layout::toolbar};
+use crate::features::{clock, playback};
+use crate::ui::layout::toolbar;
 
 #[derive(Default)]
 pub struct InspectorApp {
     simulation: Simulation,
 }
 
-impl InspectorApp {
-    fn handle_playback_action(&mut self, action: PlaybackAction) {
-        match action {
-            PlaybackAction::Step => self.simulation.tick(),
-        }
-    }
-}
-
 impl eframe::App for InspectorApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        egui::CentralPanel::default().show(ui, |ui| {
-            if let Some(action) = toolbar::show(ui, self.simulation.clock()) {
-                self.handle_playback_action(action);
-                ui.ctx().request_repaint();
-            }
+        let ((), action) = toolbar::show(
+            ui,
+            |ui| clock::show(ui, self.simulation.clock()),
+            playback::controls::show,
+        );
 
-            egui::CentralPanel::default().show(ui, |ui| {})
-        });
-    }
-}
+        if let Some(action) = action {
+            playback::handle_action(&mut self.simulation, action);
+            ui.ctx().request_repaint();
+        }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn step_advances_simulation_by_one_tick() {
-        let mut app = InspectorApp::default();
-
-        app.handle_playback_action(PlaybackAction::Step);
-
-        assert_eq!(app.simulation.clock().elapsed_minutes(), 1);
+        egui::CentralPanel::default().show(ui, |_ui| {});
     }
 }

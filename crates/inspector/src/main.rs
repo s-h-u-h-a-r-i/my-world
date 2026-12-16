@@ -1,6 +1,7 @@
 use eframe::egui;
 
 mod app;
+mod features;
 mod ui;
 
 use app::InspectorApp;
