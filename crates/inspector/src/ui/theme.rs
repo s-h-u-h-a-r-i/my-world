@@ -1,13 +1,18 @@
 use eframe::egui;
 
-pub mod colours;
-pub mod spacing;
+mod colours;
+mod fonts;
+mod spacing;
+mod typography;
 
 pub fn apply(ctx: &egui::Context) {
     ctx.set_theme(egui::Theme::Dark);
 
+    fonts::apply(ctx);
+
     ctx.global_style_mut(|style| {
         configure_spacing(style);
+        configure_typography(style);
         configure_visuals(&mut style.visuals);
     });
 }
@@ -44,4 +49,29 @@ fn configure_visuals(visuals: &mut egui::Visuals) {
 
     widgets.active.weak_bg_fill = colours::SURFACE;
     widgets.active.fg_stroke.color = colours::ACCENT;
+}
+
+fn configure_typography(style: &mut egui::Style) {
+    style.text_styles.extend([
+        (
+            egui::TextStyle::Heading,
+            egui::FontId::proportional(typography::HEADING),
+        ),
+        (
+            egui::TextStyle::Body,
+            egui::FontId::proportional(typography::BODY),
+        ),
+        (
+            egui::TextStyle::Button,
+            egui::FontId::proportional(typography::BUTTON),
+        ),
+        (
+            egui::TextStyle::Small,
+            egui::FontId::proportional(typography::SMALL),
+        ),
+        (
+            egui::TextStyle::Monospace,
+            egui::FontId::monospace(typography::MONOSPACE),
+        ),
+    ]);
 }
