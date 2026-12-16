@@ -6,3 +6,5 @@ members = ["crates/*"]
 simulation = { path = "crates/simulation" }
 
 bevy_ecs = "0.20.1"
+
+eframe = "0.38.1"
