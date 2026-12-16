@@ -17,7 +17,10 @@ fn main() -> eframe::Result {
         "My World | Inspector",
         options,
         Box::new(|cc| {
+            egui_extras::install_image_loaders(&cc.egui_ctx);
+
             ui::theme::apply(&cc.egui_ctx);
+
             Ok(Box::new(InspectorApp::default()))
         }),
     )

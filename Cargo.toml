@@ -5,6 +5,8 @@ members = ["crates/*"]
 [workspace.dependencies]
 simulation = { path = "crates/simulation" }
 
+egui_extras = { version = "0.38", default-features = false, features = ["svg"] }
+
 bevy_ecs = "0.20.1"
 
 eframe = "0.38.1"
