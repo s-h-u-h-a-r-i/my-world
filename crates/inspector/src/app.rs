@@ -1,7 +1,7 @@
 use eframe::egui;
 use simulation::Simulation;
 
-use crate::ui::components::{clock, playback_controls, playback_controls::PlaybackAction};
+use crate::ui::{components::playback_controls::PlaybackAction, layout::toolbar};
 
 #[derive(Default)]
 pub struct InspectorApp {
@@ -19,14 +19,12 @@ impl InspectorApp {
 impl eframe::App for InspectorApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         egui::CentralPanel::default().show(ui, |ui| {
-            clock::show(ui, self.simulation.clock());
+            if let Some(action) = toolbar::show(ui, self.simulation.clock()) {
+                self.handle_playback_action(action);
+                ui.ctx().request_repaint();
+            }
 
-            ui.collapsing("Time controls", |ui| {
-                if let Some(action) = playback_controls::show(ui) {
-                    self.handle_playback_action(action);
-                    ui.ctx().request_repaint();
-                }
-            })
+            egui::CentralPanel::default().show(ui, |ui| {})
         });
     }
 }
